@@ -29,7 +29,6 @@ const CAUTION_TERMS = [
   "comedy",
   "podcast",
   "lecture",
-  "talk",
   "conversation",
   "repeating event",
   "author",
@@ -97,6 +96,8 @@ const AMBIGUOUS_LISTING_TERMS = [
   "sessions"
 ];
 
+const TALK_FORMAT = /\b(?:a talk|artist talk|author talk|panel talk)\b|^\s*talk(?:\s+(?:with|about|on)\b|\s*:)/i;
+
 function toBlob(event: LiveMusicEvent): string {
   return [
     event.title,
@@ -153,12 +154,12 @@ function looksLikeSpecificRoyalRoomMusicTitle(title: string): boolean {
     && title.trim().split(/\s+/).length >= 2;
 }
 
-function classifyEventType(blob: string): EventClassification["eventType"] {
+function classifyEventType(blob: string, hasTalkFormat: boolean): EventClassification["eventType"] {
   if (blob.includes("comedy")) {
     return "comedy";
   }
 
-  if (blob.includes("podcast") || blob.includes("lecture") || blob.includes("talk") || blob.includes("conversation")) {
+  if (blob.includes("podcast") || blob.includes("lecture") || hasTalkFormat || blob.includes("conversation")) {
     return "talk";
   }
 
@@ -170,6 +171,7 @@ function classifyEventType(blob: string): EventClassification["eventType"] {
     blob.includes("broadway")
     || blob.includes("ballet")
     || blob.includes("theater")
+    || blob.includes("musical theatre")
     || blob.includes("screening")
     || blob.includes("film")
     || blob.includes("workshop")
@@ -193,10 +195,16 @@ export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
   const strongMusicMatches = countMatches(blob, STRONG_MUSIC_TERMS);
   const mediumMusicMatches = countMatches(blob, MEDIUM_MUSIC_TERMS);
   const cautionMatches = countMatches(blob, CAUTION_TERMS);
+  const hasTalkFormat = TALK_FORMAT.test(event.title)
+    || TALK_FORMAT.test(event.description ?? "")
+    || event.genreHints.some((hint) => hint.trim().toLowerCase() === "talk");
+  if (hasTalkFormat) {
+    cautionMatches.push("talk");
+  }
   const ambiguousListingMatches = countMatches(titleLower, AMBIGUOUS_LISTING_TERMS);
   const looksLikeSpecificRoyalRoomMusic = (event.venue === "The Royal Room" || event.sourceName === "The Royal Room")
     && looksLikeSpecificRoyalRoomMusicTitle(title);
-  const eventType = classifyEventType(blob);
+  const eventType = classifyEventType(blob, hasTalkFormat);
 
   let musicScore = 0;
   const reasons: string[] = [];

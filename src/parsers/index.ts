@@ -4,7 +4,7 @@ import { parseChateauSteMichelle } from "./chateauSteMichelle.js";
 import { parseChopSuey } from "./chopSuey.js";
 import { parseClimatePledge } from "./climatePledge.js";
 import { parseConfiguredTodoSource } from "./configuredTodo.js";
-import { parseConorByrne } from "./conorByrne.js";
+import { parseConorByrne, parseJulesMaes } from "./conorByrne.js";
 import { parseCrocodile } from "./crocodile.js";
 import { parseEasyStreet } from "./easyStreet.js";
 import { parseElCorazon } from "./elCorazon.js";
@@ -13,6 +13,19 @@ import { parseKexp } from "./kexp.js";
 import { parseMarymoor } from "./marymoor.js";
 import { parseNeumosFamily } from "./neumosFamily.js";
 import { parseHiddenHall, parseNectar } from "./nectar.js";
+import {
+  parse1928Tap,
+  parseAuroraBorealis,
+  parseCentralSaloon,
+  parseClockOut,
+  parseDarrells,
+  parseHaynesHall,
+  parsePonoRanch,
+  parseShanghaiRoom,
+  parseSquarespaceVenue,
+  parseSubstation,
+  parseWixVenue
+} from "./publicVenueCalendars.js";
 import { parseRoyalRoom } from "./royalRoom.js";
 import { parseSeaMonster } from "./seaMonster.js";
 import { parseShowboxPresents } from "./showboxPresents.js";
@@ -26,6 +39,18 @@ import { parseZooTunes } from "./zooTunes.js";
 
 export const parsers: Record<string, SourceParser> = {
   bakesPlace: parseBakesPlace,
+  tap1928: parse1928Tap,
+  auroraBorealis: parseAuroraBorealis,
+  centralSaloon: parseCentralSaloon,
+  clockOut: parseClockOut,
+  darrells: parseDarrells,
+  haynesHall: parseHaynesHall,
+  julesMaes: parseJulesMaes,
+  ponoRanch: parsePonoRanch,
+  shanghaiRoom: parseShanghaiRoom,
+  squarespaceVenue: parseSquarespaceVenue,
+  substation: parseSubstation,
+  wixVenue: parseWixVenue,
   chateauSteMichelle: parseChateauSteMichelle,
   chopSuey: parseChopSuey,
   climatePledge: parseClimatePledge,

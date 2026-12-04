@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { parsers } from "../src/parsers/index.js";
+import type { ParserContext } from "../src/types.js";
+
+function context(parser: string, name = "Test Venue", url = "https://example.com/calendar"): ParserContext {
+  return { now: new Date("2026-12-03T18:00:00Z"), timezone: "America/Los_Angeles", source: { name, url, parser } };
+}
+
+const fixtures = [
+  {
+    parser: "tap1928", title: "GenFM", date: "2026-12-04", time: "8:00 PM",
+    html: `<article class="event-agenda-row event-agenda-with-poster">
+      <time class="event-agenda-date" datetime="2026-12-04">4</time>
+      <h4>GenFM</h4><p class="event-description-text">Live Music Free Entry</p>
+      <p class="event-agenda-time">8:00 PM</p>
+    </article><article class="event-agenda-row">
+      <time datetime="2026-12-04">4</time><h4>Trivia</h4>
+    </article>`
+  },
+  {
+    parser: "auroraBorealis", title: "Orquesta Nueva Era", date: "2026-12-04", time: "10:00 PM",
+    html: `<script type="application/ld+json">[
+      {"@type":"Event","name":"Orquesta Nueva Era","startDate":"2026-12-04T20:30:00-08:00","description":"Doors: 8:30 PM | Live Band: 10:00 PM"},
+      {"@type":"Event","name":"Trivia","startDate":"2026-12-04T19:00:00-08:00"}
+    ]</script>`
+  },
+  {
+    parser: "centralSaloon", title: "Jacqueline Tabor", date: "2026-12-03", time: "7:00 PM",
+    html: `<article class="mec-event-article mec-toggle-202612-251">
+      <h3 class="mec-event-title"><a href="/events/jacqueline-tabor/">Jacqueline Tabor</a></h3>
+      <span class="mec-start-date-label">03 Dec</span><span class="mec-start-time">7:00 pm</span>
+    </article>`
+  },
+  {
+    parser: "clockOut", title: "Imprecation with Torture Rack", date: "2026-12-03", time: "8:30 PM",
+    html: `<div class="tw-section"><div class="tw-name"><a href="/tm-event/imprecation/">Imprecation with Torture Rack</a></div>
+      <span class="tw-event-date">December 03, 2026</span><span class="tw-event-door-time">8:00 PM</span>
+      <span class="tw-event-show-time">8:30 PM</span></div>`
+  },
+  {
+    parser: "darrells", title: "Bastard Sons of Ballard, ONRY OZZBORN", date: "2026-12-03", time: "8:00 PM",
+    html: `<h1><b><u>THU 12.03 / 8PM SHOW / $10</u></b></h1><p>Bastard Sons of Ballard<br><a href="/artist">ONRY OZZBORN</a></p>
+      <h1><b><u>MON 12.04 / 8PM SHOW / $10</u></b></h1><p>A card with an incorrect weekday</p>`
+  },
+  {
+    parser: "haynesHall", title: "Nite Wave’s 80s Winter Formal Party", date: "2027-02-05", time: "8:00 PM",
+    html: `<div class="uk-panel tm-panel-card event detailed">
+      <div class="tm-panel-titlebg"><a href="/events/formal"><h3>Nite Wave’s 80s Winter Formal Party</h3></a></div>
+      <div class="tm-card-content uk-padding-right-remove"><h3>Friday, February 5</h3><p class="uk-panel-time">7pm doors, 8pm show</p></div>
+    </div>`
+  },
+  {
+    parser: "substation", title: "1788-L", date: "2026-12-03", time: "9:00 PM",
+    html: `<article class="event"><time datetime="2026-12-03T21:00:00"><span>9:00 PM</span></time>
+      <h3>1788-L</h3><p>Midtempo EDM</p><span class="event-badge">EDM / Electronic</span><a href="/tickets">Get Tickets</a></article>`
+  },
+  {
+    parser: "squarespaceVenue", title: "Joel RL Phelps + Fallen Oaks", date: "2026-12-05", time: "8:00 PM",
+    html: `<article class="eventlist-event eventlist-event--upcoming">
+      <h1 class="eventlist-title"><a href="/events/joel-rl-phelps">Joel RL Phelps + Fallen Oaks</a></h1>
+      <time class="event-date" datetime="2026-12-05">December 5</time>
+      <time class="event-time-localized-start">6:00 PM</time>
+      <div class="eventlist-excerpt">Doors 7pm - Show 8pm</div>
+    </article>`
+  },
+  {
+    parser: "wixVenue", title: "Mountain Room Holiday Biz-R", date: "2026-12-04", time: "5:00 PM",
+    html: `<div><a data-hook="title" href="/event-details/holiday">Mountain Room Holiday Biz-R</a></div>
+      <div><div data-hook="ev-full-date-location"><div data-hook="date">Dec 04, 2026, 5:00 PM – 11:50 PM</div></div></div>
+      <div>Featuring Dancer Prancer Band</div>`
+  }
+];
+
+for (const { parser, html, title, date, time } of fixtures) {
+  test(`${parser} normalizes the public music calendar`, async () => {
+    const { events } = await parsers[parser](html, context(parser));
+    assert.deepEqual(events.map((event) => [event.title, event.date, event.time, event.sourceName]), [
+      [title, date, time, "Test Venue"]
+    ]);
+  });
+}
+
+test("Pono Ranch uses the listed show time when its calendar displays 11:59 PM", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("<p>8pm doors | 8:30 show</p>"));
+  const { events } = await parsers.ponoRanch(`
+    <article class="eventlist-event eventlist-event--upcoming">
+      <h1 class="eventlist-title"><a href="/live-music/elere">ELÉRÉ - Live At Pono Ranch</a></h1>
+      <time class="event-date" datetime="2026-12-03">December 3</time>
+      <time class="event-time-localized">11:59 PM</time>
+    </article>`, context("ponoRanch", "Pono Ranch"));
+
+  assert.deepEqual(events.map((event) => [event.title, event.time]), [["ELÉRÉ - Live At Pono Ranch", "8:30 PM"]]);
+});
+
+test("Jules Maes reads its public VenuePilot calendar and skips drag-only listings", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json({ data: { publicEvents: [
+    { id: 7, name: "Prohibition Era Jazz Piano", date: "2026-12-03", startTime: "19:30" },
+    { id: 8, name: "Bacon Strip Drag", date: "2026-12-04", startTime: "20:00" }
+  ] } }));
+  const { events } = await parsers.julesMaes(
+    `<script>window.venuepilotSettings = {accountId: '898', server: 'https://www.venuepilot.co'}</script>`,
+    context("julesMaes", "Jules Maes Saloon")
+  );
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(events.map((event) => [event.title, event.time, event.venue]), [
+    ["Prohibition Era Jazz Piano", "7:30 PM", "Jules Maes Saloon"]
+  ]);
+});
+
+test("Shanghai Room converts the public calendar start to Pacific time and skips recurring karaoke", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(`BEGIN:VCALENDAR
+BEGIN:VEVENT
+DTSTART:20261204T040000Z
+SUMMARY:Live Music: Example Band
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Los_Angeles:20261203T210000
+RRULE:FREQ=WEEKLY
+SUMMARY:Karaoke
+END:VEVENT
+END:VCALENDAR`));
+  const { events } = await parsers.shanghaiRoom(
+    '<iframe src="https://calendar.google.com/calendar/embed?src=scout-test%40group.calendar.google.com"></iframe>',
+    context("shanghaiRoom", "The Shanghai Room")
+  );
+  assert.deepEqual(events.map((event) => [event.title, event.date, event.time]), [
+    ["Live Music: Example Band", "2026-12-03", "8:00 PM"]
+  ]);
+});

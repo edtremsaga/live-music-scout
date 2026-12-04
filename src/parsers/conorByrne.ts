@@ -292,3 +292,36 @@ export async function parseConorByrne(html: string, context: ParserContext): Pro
         : "VenuePilot widget was found, but no Conor Byrne Pub events were returned"
   };
 }
+
+export async function parseJulesMaes(html: string, context: ParserContext): Promise<ParserResult> {
+  const widget = html.match(/window\.venuepilotSettings\s*=\s*\{([^}]+)\}/i)?.[1];
+  const accountId = widget?.match(/\baccountId\s*:\s*['"]?(\d+)\b/i)?.[1];
+  const server = widget?.match(/\bserver\s*:\s*['"](https:\/\/www\.venuepilot\.co)\/?['"]/i)?.[1];
+  if (!accountId || !server) {
+    return { events: [], candidateCount: 0, parserConfidence: "Low", statusMessage: "No public VenuePilot calendar configuration found" };
+  }
+
+  const listings = await fetchVenuePilotEvents({ accountIds: [Number(accountId)], server }, context);
+  const events = new Map<string, LiveMusicEvent>();
+  for (const listing of listings) {
+    if (
+      isClearlySkippedConorByrneEvent(listing)
+      || /\b(?:comedy|drag|karaoke|open mic|cancelled|canceled)\b/i.test(`${listing.name ?? ""} ${listing.status ?? ""}`)
+    ) continue;
+    const event = normalizeConorByrneVenuePilotEvent(listing, context);
+    if (!event) continue;
+    events.set(event.id, {
+      ...event,
+      venue: context.source.name,
+      location: context.source.location ?? "Seattle, WA",
+      genreHints: event.genreHints.filter((hint) => hint !== "Ballard club" && hint !== "Conor Byrne Pub"),
+      basis: "Parsed from the venue’s public VenuePilot event widget"
+    });
+  }
+  return {
+    events: [...events.values()],
+    candidateCount: listings.length,
+    parserConfidence: events.size ? "High" : "Low",
+    statusMessage: `Read the Jules Maes public VenuePilot widget and kept ${events.size} music listings`
+  };
+}

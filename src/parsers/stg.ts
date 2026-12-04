@@ -21,6 +21,7 @@ export type StgListing = {
   dateText: string;
   timeText?: string;
   location?: string;
+  isMusicalTheater?: boolean;
 };
 
 function makeId(input: string): string {
@@ -92,6 +93,9 @@ export function extractStgListings(html: string): StgListing[] {
     const location = cleanDisplayText(
       extractMatch(block, /<address[^>]*class="[^"]*mec-event-address[^"]*"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/i)
     );
+    const imageAlt = cleanDisplayText(
+      extractMatch(block, /<div[^>]*class="[^"]*mec-event-image[^"]*"[^>]*>[\s\S]*?<img[^>]+\balt="([^"]*)"/i)
+    );
 
     if (!title || !venue || !dateText || !KNOWN_VENUES.includes(venue)) {
       continue;
@@ -103,7 +107,8 @@ export function extractStgListings(html: string): StgListing[] {
       venue,
       dateText,
       timeText: timeText || undefined,
-      location: location || undefined
+      location: location || undefined,
+      isMusicalTheater: /\bcast of\b[^.!?]*\bmusical\b/i.test(imageAlt)
     });
   }
 
@@ -148,7 +153,10 @@ export function parseStg(html: string, context: ParserContext): ParserResult {
       location: listing.location ?? context.source.location ?? "Seattle, WA",
       url,
       sourceName: context.source.name,
-      genreHints: [listing.venue.toLowerCase().includes("neptune") ? "rock" : "touring act", "larger venue"],
+      genreHints: [
+        listing.isMusicalTheater ? "musical theater" : listing.venue.toLowerCase().includes("neptune") ? "rock" : "touring act",
+        "larger venue"
+      ],
       confidence: listing.location ? "High" : "Medium",
       basis: normalizeWhitespace(basisParts.join("; "))
     });

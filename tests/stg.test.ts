@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { classifyEvent } from "../src/classifyEvents.js";
 import { extractStgListings, parseStg } from "../src/parsers/stg.js";
 import type { ParserContext } from "../src/types.js";
 
@@ -114,4 +115,27 @@ test("parseStg does not reuse the previous card URL when the current card lacks 
   assert.ok(helloween);
   assert.equal(helloween.url, "https://www.stgpresents.org/events/");
   assert.notEqual(helloween.url, "https://www.stgpresents.org/events/silent-movie-mondays-faust/");
+});
+
+test("STG cards for The Outsiders classify as musical theater", () => {
+  const titles = ["THE OUTSIDERS (STUDENT MATINEE)", "The Outsiders Repeating Event"];
+  const cards = titles.map((title, index) => `
+    <article class="mec-event-article">
+      <div class="mec-event-image">
+        <img alt="Cast of The Outsiders musical smiling together.">
+      </div>
+      <h3 class="mec-event-title"><a href="/events/the-outsiders${index === 0 ? "-student-matinee" : ""}/">${title}</a></h3>
+      <span class="mec-start-date-label">Dec 3</span>
+      <div class="mec-venue-details"><span>The Paramount Theatre</span></div>
+    </article>
+  `).join("");
+  const result = parseStg(cards, BASE_CONTEXT);
+
+  assert.deepEqual(result.events.map((event) => event.title), titles);
+  for (const event of result.events) {
+    const { classification } = classifyEvent(event);
+    assert.equal(classification.eventType, "theater");
+    assert.equal(classification.isLikelyMusic, false);
+    assert.ok(!event.genreHints.includes("touring act"));
+  }
 });

@@ -122,6 +122,31 @@ test("Skylark multi-band listing classifies as music", () => {
   assert.equal(classified.classification.eventType, "music");
 });
 
+test("Ghoul Talk at Sunset Tavern classifies as a live band bill", () => {
+  const title = "Ghoul Talk, Steel Cartwheel, Kitty O'Hara";
+  const classified = classifyEvent(makeEvent({
+    title,
+    artist: title,
+    venue: "Sunset Tavern",
+    sourceName: "Sunset Tavern",
+    genreHints: ["live bands", "Ballard club"],
+    description: "Ghoul Talk with Steel Cartwheel and Kitty O'Hara."
+  }));
+
+  assert.equal(classified.classification.eventType, "music");
+  assert.equal(classified.classification.isLikelyMusic, true);
+});
+
+test("An explicit artist talk stays outside live music recommendations", () => {
+  const classified = classifyEvent(makeEvent({
+    title: "Artist Talk: The History of Punk Rock",
+    genreHints: ["live bands", "punk rock"]
+  }));
+
+  assert.equal(classified.classification.eventType, "talk");
+  assert.equal(classified.classification.isLikelyMusic, false);
+});
+
 test("Neumos, Barboza, Chop Suey, and Conor Byrne club listings classify as music", () => {
   const neumos = classifyEvent(makeEvent({
     title: "Grace Ives",

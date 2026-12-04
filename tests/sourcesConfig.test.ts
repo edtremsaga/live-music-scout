@@ -21,11 +21,11 @@ test("configured allowlist includes the new venue and seasonal sources", () => {
   assert.equal(names.has("Tim's Tavern"), true);
   assert.equal(names.has("El Corazon"), true);
   assert.equal(names.has("Slim's Last Chance"), true);
-  assert.equal(names.has("Remlinger Farms Summer Concerts"), true);
+  assert.equal(names.has("The Central Saloon"), true);
+  assert.equal(names.has("Substation Seattle"), true);
   assert.equal(names.has("Marymoor Park Concerts"), true);
   assert.equal(names.has("Chateau Ste. Michelle Summer Concerts"), true);
   assert.equal(names.has("Woodland Park Zoo / ZooTunes"), true);
-  assert.equal(names.has("The Gorge Amphitheatre Summer Concerts"), true);
   assert.equal(names.has("Climate Pledge Arena"), true);
   assert.equal(names.has("KEXP Events"), true);
   assert.equal(names.has("Neumos"), true);
@@ -233,6 +233,7 @@ test("STG stays a promoter source and absorbs Neptune and Moore coverage without
   assert.equal(stg.coveredVenues?.includes("The Neptune Theatre"), true);
   assert.equal(stg.coveredVenues?.includes("The Moore Theatre"), true);
   assert.equal(stg.coveredVenues?.includes("Remlinger Farms"), true);
+  assert.equal(sources.some((source) => source.name === "Remlinger Farms Summer Concerts"), false);
 
   assert.equal(sources.some((source) => source.name === "Neptune Theatre"), false);
   assert.equal(sources.some((source) => source.name === "Moore Theatre"), false);
@@ -250,18 +251,6 @@ test("KEXP Events is configured as a live public event source", () => {
   assert.equal(kexp.musicOnly, true);
   assert.equal(kexp.coveredVenues?.includes("KEXP Studio (NW Rooms)"), true);
   assert.match(kexp.notes ?? "", /public KEXP event rows/i);
-});
-
-test("remaining outdoor summer concert TODO source is consistently marked", () => {
-  const sources = loadSources();
-  const remlinger = sources.find((source) => source.name === "Remlinger Farms Summer Concerts");
-
-  assert.ok(remlinger);
-  assert.equal(remlinger.sourceType, "seasonal_outdoor");
-  assert.equal(remlinger.seasonal, true);
-  assert.equal(remlinger.musicOnly, true);
-  assert.equal(remlinger.duplicateGroup, "remlinger-farms");
-  assert.equal(remlinger.parserStatus, "todo");
 });
 
 test("Climate Pledge Arena is configured as a live large-venue music source", () => {
@@ -318,20 +307,4 @@ test("Woodland Park Zoo / ZooTunes is configured as a live seasonal outdoor sour
   assert.equal(zootunes.musicOnly, true);
   assert.equal(zootunes.parserStatus, "live");
   assert.match(zootunes.notes ?? "", /public static concert blocks/i);
-});
-
-test("The Gorge Amphitheatre Summer Concerts is tracked as a seasonal outdoor TODO source", () => {
-  const sources = loadSources();
-  const gorge = sources.find((source) => source.name === "The Gorge Amphitheatre Summer Concerts");
-
-  assert.ok(gorge);
-  assert.equal(gorge.url, "https://www.gorgeamphitheatre.com/shows");
-  assert.equal(gorge.parser, "configuredTodo");
-  assert.equal(gorge.sourceType, "seasonal_outdoor");
-  assert.equal(gorge.seasonal, true);
-  assert.equal(gorge.musicOnly, true);
-  assert.equal(gorge.parserStatus, "todo");
-  assert.equal(gorge.areaTags?.includes("Central Washington"), true);
-  assert.match(gorge.notes ?? "", /official Gorge Amphitheatre \/ Live Nation public pages/i);
-  assert.match(gorge.notes ?? "", /loading shells/i);
 });

@@ -185,17 +185,169 @@
     "notes": "Live parser uses the public VenuePilot event widget embedded on the Slim's Last Chance shows page"
   },
   {
-    "name": "Remlinger Farms Summer Concerts",
-    "url": "https://remlingerfarms.com/remlinger-summer-concerts/",
-    "parser": "configuredTodo",
-    "location": "Carnation, WA",
-    "areaTags": ["Eastside", "Carnation", "Outdoor"],
-    "sourceType": "seasonal_outdoor",
+    "name": "The Central Saloon",
+    "url": "https://centralsaloon.com/events/",
+    "parser": "centralSaloon",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Pioneer Square"],
+    "sourceType": "venue",
     "musicOnly": true,
-    "seasonal": true,
-    "duplicateGroup": "remlinger-farms",
+    "parserStatus": "live",
+    "notes": "Public Modern Events Calendar cards"
+  },
+  {
+    "name": "Substation Seattle",
+    "url": "https://substationseattle.com/",
+    "parser": "substation",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Fremont"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public event cards with local dates and music genres"
+  },
+  {
+    "name": "1928 Tap & Grill & Karaoke",
+    "url": "https://www.1928tapgrillkaraokeshoreline.com/",
+    "parser": "tap1928",
+    "location": "Shoreline, WA",
+    "areaTags": ["Shoreline"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public event agenda; concert entries only"
+  },
+  {
+    "name": "Aurora Borealis",
+    "url": "https://borealisonaurora.com/events/",
+    "parser": "auroraBorealis",
+    "location": "Shoreline, WA",
+    "areaTags": ["Shoreline"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public event JSON-LD with music filtering"
+  },
+  {
+    "name": "Clock-Out Lounge",
+    "url": "https://clockoutlounge.com/",
+    "parser": "clockOut",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Beacon Hill"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public TicketWeb-powered events on the homepage"
+  },
+  {
+    "name": "Darrell's Tavern",
+    "url": "https://darrellstavern.com/show-calendar/",
+    "parser": "darrells",
+    "location": "Shoreline, WA",
+    "areaTags": ["Shoreline"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public live music calendar with date, weekday, and lineup"
+  },
+  {
+    "name": "Haynes' Hall at McMenamins Anderson School",
+    "url": "https://www.mcmenamins.com/anderson-school/haynes-hall/music-event-calendar/",
+    "parser": "haynesHall",
+    "location": "Bothell, WA",
+    "areaTags": ["Bothell", "Eastside"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public McMenamins events at Haynes' Hall with music filtering"
+  },
+  {
+    "name": "Jules Maes Saloon",
+    "url": "https://julesmaes.wpengine.com/",
+    "parser": "julesMaes",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Georgetown"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public VenuePilot calendar widget linked by the venue"
+  },
+  {
+    "name": "Orient Express Restaurant & Lounge",
+    "url": "https://orientexpresslounge.com/orient-express-events/",
+    "parser": "configuredTodo",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "SoDo"],
+    "sourceType": "venue",
+    "musicOnly": true,
     "parserStatus": "todo",
-    "notes": "parser TODO: public Remlinger concert/calendar pages currently expose an EventON calendar shell rather than stable static concert rows; if a reliable public parser is added, dedupe against STG-covered Remlinger events"
+    "notes": "parser TODO: Official events page shows past bills and had no upcoming listings when checked."
+  },
+  {
+    "name": "Pono Ranch",
+    "url": "https://www.ponoranch.com/live-music",
+    "parser": "ponoRanch",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Ballard"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public Squarespace live music cards; detail page used for near-midnight calendar placeholders"
+  },
+  {
+    "name": "The Lime",
+    "url": "https://thelimekirkland.com/",
+    "parser": "configuredTodo",
+    "location": "Kirkland, WA",
+    "areaTags": ["Kirkland", "Eastside"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "todo",
+    "notes": "parser TODO: Official events page mixes live music, sports, and recurring activities."
+  },
+  {
+    "name": "The Mountain Room at The R",
+    "url": "https://www.themountainroomseattle.com/event-list",
+    "parser": "wixVenue",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public Wix shows with music filtering"
+  },
+  {
+    "name": "The Rabbit Box Theatre",
+    "url": "https://www.therabbitboxseattle.com/events",
+    "parser": "squarespaceVenue",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Pike Place Market"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public Squarespace events with music filtering"
+  },
+  {
+    "name": "The Shanghai Room",
+    "url": "https://www.theshanghairoom.com/calendar",
+    "parser": "shanghaiRoom",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Greenwood"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public Google iCalendar feed; dated live music listings only"
+  },
+  {
+    "name": "New Everett Theater",
+    "url": "https://www.everetttheater.org/event-list",
+    "parser": "wixVenue",
+    "location": "Everett, WA",
+    "areaTags": ["Everett"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Public Wix shows with music filtering"
   },
   {
     "name": "Marymoor Park Concerts",
@@ -232,18 +384,6 @@
     "seasonal": true,
     "parserStatus": "live",
     "notes": "Live parser reads public static concert blocks from the ZooTunes page"
-  },
-  {
-    "name": "The Gorge Amphitheatre Summer Concerts",
-    "url": "https://www.gorgeamphitheatre.com/shows",
-    "parser": "configuredTodo",
-    "location": "George, WA",
-    "areaTags": ["Central Washington", "George", "Outdoor"],
-    "sourceType": "seasonal_outdoor",
-    "musicOnly": true,
-    "seasonal": true,
-    "parserStatus": "todo",
-    "notes": "parser TODO: The official Gorge Amphitheatre / Live Nation public pages are tracked, but the normal HTML currently exposes venue chrome and loading shells rather than stable static event rows; use only official public sources if a reliable parser path appears"
   },
   {
     "name": "Climate Pledge Arena",

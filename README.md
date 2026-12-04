@@ -74,7 +74,8 @@ Notable tracked TODO sources include:
 
 - `Tim's Tavern`: tracked, but blocked by Cloudflare in the first-pass fetch path.
 - `Easy Street Records`: tracked, but needs a better official source or manual-events fallback.
-- `Remlinger Farms Summer Concerts` and `The Gorge Amphitheatre Summer Concerts`: tracked seasonal TODO sources.
+
+Remlinger Farms shows are covered through the STG Presents calendar.
 
 `The Crocodile` is live via its public TicketWeb organization calendar, with
 explicit venue filtering for The Crocodile, Madame Lou's, and music-specific
