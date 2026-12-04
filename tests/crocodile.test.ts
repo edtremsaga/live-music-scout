@@ -106,3 +106,22 @@ test("parseCrocodile normalizes included TicketWeb rows into scout events", () =
   assert.match(result.events[0].basis, /included The Crocodile and Madame Lou's listings/);
   assert.match(result.statusMessage, /explicit venue filtering/);
 });
+
+test("The official Crocodile calendar keeps venue dates and excludes partner rooms and bingo", () => {
+  const html = [
+    ["/shows/club-night", "Club Night", "The Crocodile"],
+    ["/shows/outside", "Outside show", "Sunset Tavern"],
+    ["/shows/bingo", "Bingo Loco", "The Crocodile"]
+  ].map(([path, title, venue]) => `
+    <a href="${path}"><h3>${title}</h3>
+      <div class="date-range-block uui-event_time-wrapper"><div>Dec 4, 2026 10:00 PM</div></div>
+      <div class="venue-blcok uui-event_time-wrapper"><div>${venue}</div></div>
+    </a>`).join("");
+  const result = parseCrocodile(html, {
+    ...CONTEXT, now: new Date("2026-12-04T20:00:00Z"),
+    source: { ...CONTEXT.source, url: "https://calendar.thecrocodile.com/" }
+  });
+  assert.deepEqual(result.events.map((event) => [event.venue, event.date, event.time, event.url]), [
+    ["The Crocodile", "2026-12-04", "10:00 PM", "https://calendar.thecrocodile.com/shows/club-night"]
+  ]);
+});

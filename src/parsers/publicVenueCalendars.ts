@@ -108,6 +108,26 @@ function calendarParser(read: ReadCalendar, format: string): SourceParser {
   };
 }
 
+export const parseConorByrne = calendarParser((html, context) =>
+  Array.from(html.matchAll(/<article\b[^>]*class="card"[^>]*>[\s\S]*?<\/article>/gi), ([card]) => {
+    const starts = attr(card, /\bdata-starts="([^"]+)"/i);
+    const date = starts && /(?:Z|[+-]\d{2}:\d{2})$/i.test(starts) ? new Date(starts) : undefined;
+    const hasStart = date && Number.isFinite(date.valueOf());
+    const anchor = card.match(/<h2\b[^>]*>\s*<a\b[^>]*\bhref="(\/events\/[^"\s]+)"[^>]*>([\s\S]*?)<\/a>/i);
+
+    return {
+      title: stripHtml(anchor?.[2] ?? ""),
+      url: cleanDisplayText(anchor?.[1]),
+      date: hasStart ? getTonightKey(date, context.timezone) : undefined,
+      time: hasStart ? new Intl.DateTimeFormat("en-US", {
+        timeZone: context.timezone, hour: "numeric", minute: "2-digit"
+      }).format(date) : undefined,
+      image: attr(card, /<img\b[^>]*\bsrc="([^"]+)"/i),
+      music: true
+    };
+  }),
+"Conor Byrne Pub’s public calendar cards");
+
 export const parse1928Tap = calendarParser((html) =>
   Array.from(html.matchAll(/<article\b[^>]*class="event-agenda-row\b[^"]*"[^>]*>([\s\S]*?)<\/article>/gi), ([, row]) => ({
     title: field(row, /<h4\b[^>]*>([\s\S]*?)<\/h4>/i),
@@ -198,7 +218,7 @@ export const parseSquarespaceVenue = calendarParser((html, context) =>
     return {
       title,
       date: localDate(attr(row, /<time\b[^>]*class="event-date"[^>]*datetime="([^"]+)"/i) ?? "", context),
-      time: publishedTime(explicitShowTime(description) ?? field(row, /class="event-time-localized(?:-start)?"[^>]*>([^<]*)/i)),
+      time: publishedTime(explicitShowTime(description) ?? field(row, /<time\b[^>]*class="event-time-localized(?:-start)?"[^>]*>([^<]*)/i)),
       url: cleanDisplayText(anchor?.[1]),
       description,
       image: attr(row, /<img\b[^>]*data-src="([^"]+)"/i),
@@ -226,7 +246,7 @@ export const parsePonoRanch: SourceParser = async (html, context) => {
   return result;
 };
 
-function readShanghaiCalendar(ical: string, context: ParserContext): CalendarRow[] {
+function readICalendar(ical: string, context: ParserContext, includeUrl = false): CalendarRow[] {
   const unfolded = ical.replace(/\r?\n[ \t]/g, "");
   const text = (value: string | undefined) => cleanDisplayText(
     (value ?? "").replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1")
@@ -245,12 +265,63 @@ function readShanghaiCalendar(ical: string, context: ParserContext): CalendarRow
       time: new Intl.DateTimeFormat("en-US", {
         timeZone: utc ? context.timezone : "UTC", hour: "numeric", minute: "2-digit"
       }).format(local),
+      url: includeUrl ? text(row.match(/^URL(?:;[^:\r\n]+)?:([^\r\n]*)/m)?.[1]) : undefined,
       description: text(row.match(/^DESCRIPTION(?:;[^:\r\n]+)?:([^\r\n]*)/m)?.[1])
     }];
   });
 }
 
-const parseShanghaiFeed = calendarParser(readShanghaiCalendar, "the public Shanghai Room iCalendar feed");
+const parseShanghaiFeed = calendarParser(readICalendar, "the public Shanghai Room iCalendar feed");
+
+export const parseTheLime = calendarParser((ical, context) =>
+  readICalendar(ical, context, true)
+    .filter((row) => / at The Lime$/i.test(row.title))
+    .map((row) => ({
+      ...row,
+      title: row.title.replace(/ at The Lime$/i, ""),
+      url: row.url || "https://seattlelivetonight.com/venues/the-lime-kirkland/",
+      description: row.description?.split(/\s+End time not posted\b|\s+From SeattleLiveTonight\b/)[0],
+      music: true
+    })), "the SeattleLiveTonight iCalendar feed for The Lime");
+
+type RainCityWailVenue = {
+  name?: string;
+  event?: Array<{
+    "@type"?: string;
+    name?: string;
+    startDate?: string;
+    eventStatus?: string;
+    description?: string;
+    url?: string;
+  }>;
+};
+
+export const parseBlueMoon = calendarParser((html) => {
+  const rows: CalendarRow[] = [];
+  for (const [, block] of html.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let venue: RainCityWailVenue | null;
+    try {
+      venue = JSON.parse(block);
+    } catch {
+      continue;
+    }
+    if (venue?.name !== "Blue Moon Tavern" || !Array.isArray(venue.event)) continue;
+
+    for (const event of venue.event) {
+      if (event?.["@type"] !== "MusicEvent" || typeof event.name !== "string" || typeof event.startDate !== "string") continue;
+      if (event.eventStatus && !String(event.eventStatus).endsWith("/EventScheduled")) continue;
+      const date = event.startDate.match(/^\d{4}-\d{2}-\d{2}$/)?.[0];
+      const title = cleanDisplayText(event.name);
+      if (!date || /\b(?:DJsinaDiveBar|open decks)\b/i.test(title)) continue;
+      // The venue page places the date and show time in separate description fields.
+      const fields = typeof event.description === "string" ? event.description.split(" · ") : [];
+      const dateIndex = fields.indexOf(date);
+      const time = dateIndex === -1 ? undefined : extractTime(fields[dateIndex + 1] ?? "");
+      rows.push({ title, date, time, url: typeof event.url === "string" ? event.url : undefined, music: true });
+    }
+  }
+  return rows;
+}, "the Rain City Wail listings for Blue Moon Tavern");
 
 export const parseShanghaiRoom: SourceParser = async (html, context) => {
   const embed = attr(html, /<iframe\b[^>]*\bsrc="(https:\/\/calendar\.google\.com\/calendar\/embed\?[^\"]+)"/i);

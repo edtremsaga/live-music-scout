@@ -77,7 +77,7 @@ Notable tracked TODO sources include:
 
 Remlinger Farms shows are covered through the STG Presents calendar.
 
-`The Crocodile` is live via its public TicketWeb organization calendar, with
+`The Crocodile` is live via its official public calendar, with
 explicit venue filtering for The Crocodile, Madame Lou's, and music-specific
 Here-After listings.
 

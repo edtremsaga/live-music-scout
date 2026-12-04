@@ -95,7 +95,7 @@ test("Chop Suey is configured as a live parsed Capitol Hill venue source", () =>
   const chopSuey = sources.find((source) => source.name === "Chop Suey");
 
   assert.ok(chopSuey);
-  assert.equal(chopSuey.url, "https://chopsuey.com/tm-venue/chop-suey/");
+  assert.equal(chopSuey.url, "https://chopsuey.com/");
   assert.equal(chopSuey.parser, "chopSuey");
   assert.equal(chopSuey.parserStatus, "live");
   assert.equal(chopSuey.sourceType, "venue");
@@ -124,13 +124,25 @@ test("Conor Byrne Pub is configured as a live parsed Ballard venue source", () =
   const conorByrne = sources.find((source) => source.name === "Conor Byrne Pub");
 
   assert.ok(conorByrne);
-  assert.equal(conorByrne.url, "https://www.conorbyrnepub.com/#/events");
+  assert.equal(conorByrne.url, "https://calendar.conorbyrnepub.com/all/");
   assert.equal(conorByrne.parser, "conorByrne");
   assert.equal(conorByrne.parserStatus, "live");
   assert.equal(conorByrne.sourceType, "venue");
   assert.equal(conorByrne.musicOnly, true);
   assert.equal(conorByrne.areaTags?.includes("Ballard"), true);
-  assert.match(conorByrne.notes ?? "", /public VenuePilot event widget/i);
+  assert.match(conorByrne.notes ?? "", /public calendar cards/i);
+});
+
+test("Blue Moon Tavern and The Lime use live music calendars", () => {
+  const sources = loadSources();
+  const blueMoon = sources.find((source) => source.name === "Blue Moon Tavern");
+  const theLime = sources.find((source) => source.name === "The Lime");
+  assert.equal(blueMoon?.url, "https://www.raincitywail.com/venue/blue-moon-tavern");
+  assert.equal(blueMoon.parser, "blueMoon");
+  assert.equal(blueMoon.parserStatus, "live");
+  assert.equal(theLime?.url, "https://seattlelivetonight.com/cal/venue/the-lime-kirkland.ics");
+  assert.equal(theLime.parser, "theLime");
+  assert.equal(theLime.parserStatus, "live");
 });
 
 test("The Crocodile is configured as a live parsed Belltown venue source", () => {
@@ -138,13 +150,13 @@ test("The Crocodile is configured as a live parsed Belltown venue source", () =>
   const crocodile = sources.find((source) => source.name === "The Crocodile");
 
   assert.ok(crocodile);
-  assert.equal(crocodile.url, "https://www.ticketweb.com/events/org/243963");
+  assert.equal(crocodile.url, "https://calendar.thecrocodile.com/");
   assert.equal(crocodile.parser, "crocodile");
   assert.equal(crocodile.parserStatus, "live");
   assert.equal(crocodile.sourceType, "venue");
   assert.equal(crocodile.musicOnly, true);
   assert.equal(crocodile.areaTags?.includes("Belltown"), true);
-  assert.match(crocodile.notes ?? "", /TicketWeb organization calendar/i);
+  assert.match(crocodile.notes ?? "", /official public calendar/i);
   assert.match(crocodile.notes ?? "", /Madame Lou's/i);
   assert.match(crocodile.notes ?? "", /Here-After only with explicit music signals/i);
 });

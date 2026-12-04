@@ -8,6 +8,46 @@ function context(parser: string, name = "Test Venue", url = "https://example.com
   return { now: new Date("2026-12-03T18:00:00Z"), timezone: "America/Los_Angeles", source: { name, url, parser } };
 }
 
+test("Blue Moon reads the band bill and time from Rain City Wail and skips canceled shows and DJ nights", async () => {
+  const show = {
+    "@type": "MusicEvent",
+    name: "The Low Lonesome Sound, Sister Jack, Worry Surfer",
+    startDate: "2026-12-04",
+    description: "Lineup · at Blue Moon Tavern · 2026-12-04 · 7pm. Seattle DIY show listing.",
+    url: "https://www.raincitywail.com/show/blue-moon-bill"
+  };
+  const html = `<script type="application/ld+json">${JSON.stringify({ name: "Blue Moon Tavern", event: [
+    show,
+    { ...show, name: "Cancelled band", eventStatus: "https://schema.org/EventCancelled" },
+    { ...show, name: "DJsinaDiveBar Presents Open Decks" }
+  ] })}</script>`;
+  const result = await parsers.blueMoon(html, context("blueMoon", "Blue Moon Tavern"));
+  assert.deepEqual(result.events.map(({ title, venue, date, time, url }) => [title, venue, date, time, url]), [
+    [show.name, "Blue Moon Tavern", "2026-12-04", "7:00 PM", show.url]
+  ]);
+});
+
+test("The Lime uses the Pacific date and start time from its music calendar", async () => {
+  const ical = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "DTSTART:20261205T053000Z",
+    "SUMMARY:Got 90's? at The Lime",
+    "DESCRIPTION:A cover band. End time not posted\\, so this entry runs two hours.",
+    "URL:https://thelimekirkland.com/",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART:20261206T050000Z",
+    "SUMMARY:Monday Night Football at The Lime",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+  const result = await parsers.theLime(ical, context("theLime", "The Lime"));
+  assert.deepEqual(result.events.map(({ title, venue, date, time, url, description }) => [title, venue, date, time, url, description]), [
+    ["Got 90's?", "The Lime", "2026-12-04", "9:30 PM", "https://thelimekirkland.com/", "A cover band."]
+  ]);
+});
+
 const fixtures = [
   {
     parser: "tap1928", title: "GenFM", date: "2026-12-04", time: "8:00 PM",
@@ -128,4 +168,42 @@ END:VCALENDAR`));
   assert.deepEqual(events.map((event) => [event.title, event.date, event.time]), [
     ["Live Music: Example Band", "2026-12-03", "8:00 PM"]
   ]);
+});
+
+test("Conor Byrne reads the current calendar in Pacific time and skips open mic", async () => {
+  const html = `
+    <article class="card" data-starts="2026-12-05T04:30:00.000Z">
+      <a href="/events/sara-camille/" class="card-image"><img src="/sara.jpg" alt=""></a>
+      <div class="card-copy">
+        <span class="date">Fri, Dec 4, 8:30 PM</span>
+        <h2><a href="/events/sara-camille/" target="_top">Sara Camille EP Release &amp; Guests</a></h2>
+      </div>
+    </article>
+    <article class="card" data-starts="2026-12-07T04:00:00.000Z">
+      <h2><a href="/events/open-mic/">Conor Byrne Open Mic</a></h2>
+    </article>
+    <article class="card" data-starts="invalid">
+      <h2><a href="/events/invalid/">Band with invalid date</a></h2>
+    </article>`;
+  const source = context("conorByrne", "Conor Byrne Pub", "https://calendar.conorbyrnepub.com/all/");
+  const result = await parsers.conorByrne(html, source);
+
+  assert.equal(result.events.length, 1);
+  assert.deepEqual(
+    [result.events[0].title, result.events[0].date, result.events[0].time, result.events[0].url],
+    ["Sara Camille EP Release & Guests", "2026-12-04", "8:30 PM", "https://calendar.conorbyrnepub.com/events/sara-camille/"]
+  );
+});
+
+test("Squarespace reads the start time inside the calendar wrapper", async () => {
+  const html = `<article class="eventlist-event eventlist-event--upcoming">
+    <h1 class="eventlist-title"><a href="/live-music/stingshark">Stingshark, Mattlock and The Keys</a></h1>
+    <time class="event-date" datetime="2026-12-04">December 4</time>
+    <span class="event-time-localized">
+      <time class="event-time-localized-start">8:00 PM</time>
+      <time class="event-time-localized-end">11:59 PM</time>
+    </span>
+  </article>`;
+  const { events } = await parsers.squarespaceVenue(html, context("squarespaceVenue", "Pono Ranch"));
+  assert.equal(events[0]?.time, "8:00 PM");
 });

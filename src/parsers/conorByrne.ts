@@ -47,37 +47,6 @@ function getFetchHeaders(): HeadersInit {
   };
 }
 
-export function extractConorByrneVenuePilotConfig(html: string): VenuePilotConfig | undefined {
-  const settingsMatch = html.match(/window\.venuepilotSettings\s*=\s*\{[\s\S]*?general\s*:\s*\{([\s\S]*?)\n\s*\}/i);
-
-  if (!settingsMatch) {
-    return undefined;
-  }
-
-  const generalBlock = settingsMatch[1];
-  const accountIdsMatch = generalBlock.match(/accountIds\s*:\s*\[([^\]]+)\]/i);
-  const serverMatch = generalBlock.match(/server\s*:\s*['"]([^'"]+)['"]/i);
-
-  if (!accountIdsMatch || !serverMatch) {
-    return undefined;
-  }
-
-  const accountIds = accountIdsMatch[1]
-    .split(",")
-    .map((value) => Number(value.trim()))
-    .filter((value) => Number.isInteger(value));
-  const server = serverMatch[1].trim();
-
-  if (accountIds.length === 0 || !server.startsWith("https://")) {
-    return undefined;
-  }
-
-  return {
-    accountIds,
-    server: server.endsWith("/") ? server : `${server}/`
-  };
-}
-
 function formatVenuePilotTime(value: string | null | undefined): string | undefined {
   if (!value) {
     return undefined;
@@ -248,48 +217,6 @@ export function normalizeConorByrneVenuePilotEvent(event: VenuePilotEvent, conte
       event.minimumAge ? `${event.minimumAge}+ listing` : undefined,
       "venue fit suggests intimate Ballard folk, roots, songwriter, country, bluegrass, jazz, and local-band bookings"
     ].filter(Boolean).join("; "))
-  };
-}
-
-export async function parseConorByrne(html: string, context: ParserContext): Promise<ParserResult> {
-  const config = extractConorByrneVenuePilotConfig(html);
-
-  if (!config) {
-    return {
-      events: [],
-      candidateCount: 0,
-      parserConfidence: "Low",
-      statusMessage: "parser TODO: Conor Byrne Pub page fetched, but no reliable public VenuePilot widget configuration was found"
-    };
-  }
-
-  const venuePilotEvents = await fetchVenuePilotEvents(config, context);
-  const events: LiveMusicEvent[] = [];
-  const seenIds = new Set<string>();
-
-  for (const venuePilotEvent of venuePilotEvents) {
-    if (isClearlySkippedConorByrneEvent(venuePilotEvent)) {
-      continue;
-    }
-
-    const event = normalizeConorByrneVenuePilotEvent(venuePilotEvent, context);
-
-    if (!event || seenIds.has(event.id)) {
-      continue;
-    }
-
-    events.push(event);
-    seenIds.add(event.id);
-  }
-
-  return {
-    events,
-    candidateCount: venuePilotEvents.length,
-    parserConfidence: events.length > 0 ? "High" : "Low",
-    statusMessage:
-      events.length > 0
-        ? "parsed Conor Byrne Pub events from the public VenuePilot widget"
-        : "VenuePilot widget was found, but no Conor Byrne Pub events were returned"
   };
 }
 

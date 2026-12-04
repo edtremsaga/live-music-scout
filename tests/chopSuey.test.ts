@@ -82,3 +82,18 @@ test("parseChopSuey skips past listings", () => {
   assert.equal(result.events.length, 1);
   assert.equal(result.events[0].title, "House of Disco – A Night of Classic Disco & Modern House Anthems");
 });
+
+test("Chop Suey homepage dates and times stay inside each TicketWeb card", () => {
+  const html = [
+    ["Fri", "12.4", "2000&#039;s Pop", "9:00 PM"],
+    ["Sat", "12.5", "Pete Yorn", "5:30 PM"]
+  ].map(([day, date, title, time], index) => `
+    <div class="tw-section">
+      <div class="tw-name"><a href="/tm-event/show-${index}/">${title}</a></div>
+      <div class="tw-date-time"><span>${day}</span><span>${date}</span>Show: ${time}</div>
+    </div>`).join("");
+  const listings = extractChopSueyListings(html, { ...makeContext(), now: new Date("2026-12-04T20:00:00Z") });
+  assert.deepEqual(listings.map((event) => [event.title, event.date, event.time]), [
+    ["2000's Pop", "2026-12-04", "9:00 PM"], ["Pete Yorn", "2026-12-05", "5:30 PM"]
+  ]);
+});

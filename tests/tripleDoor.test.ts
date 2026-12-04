@@ -112,3 +112,19 @@ test("parseTripleDoor carries source-visible event-block ticket price text to sc
   assert.equal(result.events[1].ticketPriceText, undefined);
   assert.equal(result.events[1].imageUrl, undefined);
 });
+
+test("Triple Door tolerates whitespace in calendar titles and follows the visible next link", async (t) => {
+  const html = SAMPLE_HTML.replace(/(<h2 class="event-info event-title heading-tertiary">)(<a)/g, "$1\n  $2");
+  const path = "/mainstage-calendar/features/load/calendar_feature_906435.turbo_stream?calendar_page=2";
+  const request = t.mock.method(globalThis, "fetch", async () => {
+    return new Response("<turbo-stream><template></template></turbo-stream>");
+  });
+  const result = await parseTripleDoor(html + `<a rel="next" href="${path}">Next</a>`, {
+    ...CONTEXT,
+    now: new Date("2026-04-27T12:00:00-07:00")
+  });
+
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(request.mock.calls[0].arguments.slice(0, 1), [`https://thetripledoor.net${path}`]);
+  assert.equal(result.events[0]?.title, "Test Artist Trio");
+});

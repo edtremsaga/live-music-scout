@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { extractTime, normalizeWhitespace, parseMonthDayText } from "../dateUtils.js";
+import { extractTime, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
+import { fetchPage } from "../fetchPage.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
@@ -13,6 +14,44 @@ type TractorCardMetadata = {
   ticketPriceText?: string;
   imageUrl?: string;
 };
+
+export async function parseTractorCalendar(html: string, context: ParserContext): Promise<ParserResult> {
+  const widgetUrl = html.match(/<iframe\b[^>]*\bsrc=["'](https:\/\/app\.opendate\.io\/c\/tractor-tavern-[^"']+)["']/i)?.[1];
+  if (!widgetUrl) return parseTractor(html, context);
+
+  const widget = await fetchPage(widgetUrl.replace(/&amp;/g, "&"));
+  const cards = widget.split(/<div\b[^>]*class=["'][^"']*\bconfirm-card\b[^"']*["'][^>]*>/i).slice(1);
+  const today = getTonightKey(context.now, context.timezone);
+  const events = new Map<string, LiveMusicEvent>();
+
+  for (const card of cards) {
+    const anchor = card.match(/<a\b[^>]*href=["'](https:\/\/app\.opendate\.io\/e\/[^"']+|\/e\/[^"']+)["'][^>]*>\s*<strong>([\s\S]*?)<\/strong>/i);
+    const title = stripHtml(anchor?.[2] ?? "");
+    const dateRows = Array.from(card.matchAll(/<p\b[^>]*class=["'][^"']*\bpublic-listing-date\b[^"']*["'][^>]*>([\s\S]*?)<\/p>/gi), ([, text]) => stripHtml(text));
+    const [dateText, timeText] = dateRows;
+    const date = parseMonthDayText(dateText ?? "", context.now, context.timezone);
+    if (!anchor || !title || !date || date < today || /\b(?:canceled|cancelled|postponed|watch party|trivia|private event)\b/i.test(title)) continue;
+
+    const showTime = timeText?.match(/\bShow:\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\b/i)?.[1];
+    const doorTime = timeText?.match(/\bDoors:\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\b/i)?.[1];
+    const url = new URL(anchor[1], widgetUrl).href;
+    const id = makeId(`${title}|${date}|${url}`);
+    const imageUrl = normalizePublicImageUrl(card.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1], widgetUrl);
+    events.set(id, {
+      id, title, artist: title, venue: "Tractor Tavern", date,
+      time: showTime ? extractTime(showTime) : doorTime ? `${extractTime(doorTime)} (doors)` : undefined,
+      location: "5213 Ballard Ave N.W., Seattle, WA 98107", url, sourceName: context.source.name,
+      genreHints: ["live music", "concert", "live bands"], imageUrl,
+      imageAlt: imageUrl ? `${title} event image` : undefined,
+      confidence: "High", basis: "Parsed from Tractor Tavern’s public Opendate calendar"
+    });
+  }
+
+  return {
+    events: [...events.values()], candidateCount: cards.length, parserConfidence: events.size ? "High" : "Low",
+    statusMessage: `Read Tractor Tavern’s public Opendate calendar and kept ${events.size} upcoming listings`
+  };
+}
 
 function htmlToText(value: string): string {
   return normalizeWhitespace(

@@ -190,11 +190,12 @@ function classifyEventType(blob: string, hasTalkFormat: boolean): EventClassific
 
 export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
   const blob = toBlob(event);
+  const eventText = [event.title, event.artist, event.description, ...event.genreHints].filter(Boolean).join(" ").toLowerCase();
   const title = event.artist ?? event.title;
   const titleLower = title.toLowerCase();
   const strongMusicMatches = countMatches(blob, STRONG_MUSIC_TERMS);
   const mediumMusicMatches = countMatches(blob, MEDIUM_MUSIC_TERMS);
-  const cautionMatches = countMatches(blob, CAUTION_TERMS);
+  const cautionMatches = countMatches(eventText, CAUTION_TERMS);
   const hasTalkFormat = TALK_FORMAT.test(event.title)
     || TALK_FORMAT.test(event.description ?? "")
     || event.genreHints.some((hint) => hint.trim().toLowerCase() === "talk");
@@ -204,7 +205,7 @@ export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
   const ambiguousListingMatches = countMatches(titleLower, AMBIGUOUS_LISTING_TERMS);
   const looksLikeSpecificRoyalRoomMusic = (event.venue === "The Royal Room" || event.sourceName === "The Royal Room")
     && looksLikeSpecificRoyalRoomMusicTitle(title);
-  const eventType = classifyEventType(blob, hasTalkFormat);
+  const eventType = classifyEventType(eventText, hasTalkFormat);
 
   let musicScore = 0;
   const reasons: string[] = [];

@@ -203,6 +203,21 @@ test("Slim's Last Chance VenuePilot URL gets Slim's event page label", () => {
   assert.equal(getSourceLinkLabel(event), "Slim's Last Chance event page");
 });
 
+test("Jules Maes evaluated shows use their own label for VenuePilot links", () => {
+  const event = makeRankedEvent({
+    title: "Bob and Sheldon // Sean Crozier // James K Summers // Jan Eklund",
+    sourceName: "Jules Maes Saloon",
+    venue: "Jules Maes Saloon",
+    url: "https://tickets.venuepilot.com/e/bob-and-sheldon-sean-crozier-james-k-summers-jan-eklund-2026-12-04-jules-maes-seattle-39617d",
+    verdict: "Skip"
+  });
+  const now = new Date("2026-12-04T20:00:00Z");
+
+  assert.ok(generateEmailPreview(now, [event]).includes(`[Jules Maes Saloon event page](${event.url})`));
+  assert.ok(generateEmailHtml(now, [event]).includes(`<a href="${event.url}">Jules Maes Saloon event page</a>`));
+  assert.equal(getSourceLinkLabel(makeRankedEvent({ url: event.url })), "Event page");
+});
+
 test("SeaMonster Lounge URL gets SeaMonster event page label", () => {
   const event = makeRankedEvent({
     sourceName: "SeaMonster Lounge",
@@ -576,66 +591,21 @@ test("why-lines avoid banned editorial phrases", () => {
   assert.doesNotMatch(whyText, /supported by|lane|occasion energy|nightlife-shaped|discovery upside|compelling|elevated|robust|standout|worth a look|strong option|musicianship-first|crowd energy|vibe|local-scene feel|source material|single release show/);
 });
 
-test("my-take lines vary repeated Bake's Place and Tractor signals", () => {
-  const events = [
-    makeRankedEvent({
-      id: "bakes-one",
-      title: "Bake's One",
-      artist: "Bake's One",
-      venue: "Bake's Place",
-      sourceName: "Bake's Place",
-      date: "2026-05-01",
-      url: "https://bakesplacebellevue.com/event/one",
-      score: 30,
-      matchReasons: ["Bake's Place gets a modest Eastside convenience boost"]
-    }),
-    makeRankedEvent({
-      id: "bakes-two",
-      title: "Bake's Two",
-      artist: "Bake's Two",
-      venue: "Bake's Place",
-      sourceName: "Bake's Place",
-      date: "2026-05-02",
-      url: "https://bakesplacebellevue.com/event/two",
-      score: 29,
-      matchReasons: ["Bake's Place gets a modest Eastside convenience boost"]
-    }),
-    makeRankedEvent({
-      id: "tractor-one",
-      title: "Tractor Roots One",
-      artist: "Tractor Roots One",
-      venue: "Tractor Tavern",
-      sourceName: "Tractor Tavern",
-      date: "2026-05-03",
-      url: "https://www.ticketweb.com/event/tractor-one",
-      score: 28
-    }),
-    makeRankedEvent({
-      id: "tractor-two",
-      title: "Tractor Roots Two",
-      artist: "Tractor Roots Two",
-      venue: "Tractor Tavern",
-      sourceName: "Tractor Tavern",
-      date: "2026-05-04",
-      url: "https://www.ticketweb.com/event/tractor-two",
-      score: 27
-    })
+test("daily and weekly email recommendations omit My take and keep the reason and availability", () => {
+  const now = new Date("2026-05-01T12:00:00-07:00");
+  const events = [makeRankedEvent({ title: "Example Concert (Sold out)", artist: "Example Concert (Sold out)", date: "2026-05-01" })];
+  const formats = [
+    generateEmailPreview(now, events),
+    generateEmailHtml(now, events),
+    generateWeeklyEmailPreview(now, events, "2026-05-01", "2026-05-08"),
+    generateWeeklyEmailHtml(now, events, "2026-05-01", "2026-05-08")
   ];
 
-  const output = generateWeeklyEmailPreview(
-    new Date("2026-05-01T12:00:00-07:00"),
-    events,
-    "2026-05-01",
-    "2026-05-08"
-  );
-  const takeLines = Array.from(output.matchAll(/My take: (.*)/g), (match) => match[1]);
-  const bakesTakes = takeLines.filter((line) => /Bellevue|Eastside|Seattle drive/.test(line));
-  const tractorTakes = takeLines.filter((line) => /Tractor|Ballard/.test(line));
-
-  assert.equal(bakesTakes.length, 2);
-  assert.equal(new Set(bakesTakes).size, 2);
-  assert.equal(tractorTakes.length, 2);
-  assert.equal(new Set(tractorTakes).size, 2);
+  for (const output of formats) {
+    assert.doesNotMatch(output, /My take:/);
+    assert.match(output, /Why it looks good:/);
+    assert.match(output, /Availability:(?:<\/strong>)? Sold out/);
+  }
 });
 
 test("generic weekly why-line uses this-week wording", () => {

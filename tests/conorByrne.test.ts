@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  extractConorByrneVenuePilotConfig,
   isClearlySkippedConorByrneEvent,
   normalizeConorByrneVenuePilotEvent
 } from "../src/parsers/conorByrne.js";
@@ -24,27 +23,6 @@ const CONTEXT: ParserContext = {
   now: new Date("2026-04-29T12:00:00-07:00"),
   timezone: "America/Los_Angeles"
 };
-
-test("extractConorByrneVenuePilotConfig reads public VenuePilot settings from the events page", () => {
-  const html = `
-    <div id="venuepilot-app"></div>
-    <script type='text/javascript'>
-      window.venuepilotSettings = {
-        general: {
-          accountIds: [194],
-          server: 'https://www.venuepilot.co/',
-          routing: 'hash',
-        },
-        widgets: {}
-      }
-    </script>
-  `;
-
-  assert.deepEqual(extractConorByrneVenuePilotConfig(html), {
-    accountIds: [194],
-    server: "https://www.venuepilot.co/"
-  });
-});
 
 test("normalizeConorByrneVenuePilotEvent maps public VenuePilot events to scout events", () => {
   const event = normalizeConorByrneVenuePilotEvent({

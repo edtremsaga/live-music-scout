@@ -91,6 +91,14 @@ test("extractVenuePilotConfig reads account IDs and server from the public widge
     accountIds: [3482],
     server: "https://www.venuepilot.co/"
   });
+
+  const currentWidget = widgetJs.replace("let styleEl", `window.venuepilotSettings = window.venuepilotSettings || {};
+    window.venuepilotSettings.style = "<style></style>";
+    let styleEl`);
+  assert.deepEqual(extractVenuePilotConfig(currentWidget), {
+    accountIds: [3482],
+    server: "https://www.venuepilot.co/"
+  });
 });
 
 test("normalizeSlimsVenuePilotEvent maps public VenuePilot events to scout events", () => {

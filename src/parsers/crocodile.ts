@@ -211,9 +211,33 @@ export function extractCrocodileListings(html: string, context: ParserContext): 
   return listings;
 }
 
+function extractOfficialCalendar(html: string, context: ParserContext): CrocodileListing[] {
+  const cards = html.matchAll(/<a\b[^>]*\bhref="(\/shows\/[^"\s]+)"[^>]*>([\s\S]*?)<\/a>/gi);
+  const listings: CrocodileListing[] = [];
+
+  for (const [, path, card] of cards) {
+    const title = stripHtml(card.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "");
+    const room = stripHtml(card.match(/class="venue-blcok[^"]*"[^>]*>\s*<div[^>]*>([^<]*)/i)?.[1] ?? "");
+    const venue = getVenueFromBlock(`${room.replace(/’/g, "'")}, Seattle, WA`);
+    const dateText = stripHtml(card.match(/class="date-range-block[^"]*"[^>]*>\s*<div[^>]*>([^<]*)/i)?.[1] ?? "");
+    const date = parseMonthDayText(dateText, context.now, context.timezone);
+    if (!title || !venue || !date || /\b(?:canceled|cancelled|postponed|bingo loco)\b/i.test(title)) continue;
+    if (venue === "Here - After" && !isHereAfterMusicListing(title)) continue;
+
+    listings.push({
+      title, venue, date, time: extractTime(dateText), url: new URL(path, context.source.url).href,
+      imageUrl: extractImageUrl(card, context)
+    });
+  }
+
+  return listings;
+}
+
 export function parseCrocodile(html: string, context: ParserContext): ParserResult {
   const todayKey = getTonightKey(context.now, context.timezone);
-  const listings = extractCrocodileListings(html, context);
+  const official = new URL(context.source.url).hostname === "calendar.thecrocodile.com";
+  const listings = official ? extractOfficialCalendar(html, context) : extractCrocodileListings(html, context);
+  const calendarName = official ? "The Crocodile’s official public calendar" : "The Crocodile public TicketWeb organization calendar";
   const events: LiveMusicEvent[] = [];
   const seenKeys = new Set<string>();
   let candidateCount = 0;
@@ -246,7 +270,7 @@ export function parseCrocodile(html: string, context: ParserContext): ParserResu
       imageAlt: listing.imageUrl ? `${listing.title} event image` : undefined,
       confidence: "High",
       basis: normalizeWhitespace([
-        "Parsed from The Crocodile public TicketWeb organization calendar",
+        `Parsed from ${calendarName}`,
         "included The Crocodile and Madame Lou's listings",
         "included Here-After only when title details had explicit music signals",
         "excluded Hotel Crocodile, Baba Yaga, already-tracked outside venues, cancelled listings, and unrelated partner venues"
@@ -262,7 +286,7 @@ export function parseCrocodile(html: string, context: ParserContext): ParserResu
     parserConfidence: events.length > 0 ? "High" : "Low",
     statusMessage:
       candidateCount > 0
-        ? "parsed The Crocodile public TicketWeb organization calendar with explicit venue filtering"
-        : "The Crocodile TicketWeb calendar fetched, but no current included venue rows were recognized"
+        ? `parsed ${calendarName} with explicit venue filtering`
+        : `${calendarName} fetched, but no current included venue rows were recognized`
   };
 }

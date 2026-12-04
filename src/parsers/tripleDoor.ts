@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 
-import { extractTime, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
+import { cleanDisplayText, extractTime, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
 import { fetchPage } from "../fetchPage.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const TRIPLE_DOOR_BASE_URL = "https://thetripledoor.net";
 const TRIPLE_DOOR_LOCATION = "216 Union Street, Seattle, WA 98101";
-const UPCOMING_CALENDAR_FEATURE_ID = "906435";
 const MAX_TRIPLE_DOOR_PAGES = 5;
 
 type TripleDoorListing = {
@@ -33,12 +32,9 @@ function toAbsoluteTripleDoorUrl(url: string): string {
   return new URL(url, TRIPLE_DOOR_BASE_URL).toString();
 }
 
-function buildTripleDoorPageUrl(page: number): string {
-  if (page <= 1) {
-    return `${TRIPLE_DOOR_BASE_URL}/mainstage-calendar`;
-  }
-
-  return `${TRIPLE_DOOR_BASE_URL}/calendar_features?calendar_feature_id=${UPCOMING_CALENDAR_FEATURE_ID}&calendar_page=${page}`;
+function nextCalendarPage(html: string): string | undefined {
+  const href = html.match(/<a\b[^>]*\brel="next"[^>]*\bhref="(\/mainstage-calendar\/features\/load\/calendar_feature_\d+\.turbo_stream\?[^"\s]+)"/i)?.[1];
+  return href ? toAbsoluteTripleDoorUrl(cleanDisplayText(href)) : undefined;
 }
 
 function isMissingPaginationPage(error: unknown): boolean {
@@ -138,7 +134,7 @@ export function extractTripleDoorListings(html: string): TripleDoorListing[] {
 
   for (const match of blocks) {
     const block = match[0];
-    const titleMatch = block.match(/<h2 class="event-info event-title heading-tertiary"><a href="([^"]+)">([\s\S]*?)<\/a><\/h2>/i);
+    const titleMatch = block.match(/<h2 class="event-info event-title heading-tertiary">\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/i);
     const locationMatch = block.match(/<p class="event-info event-location">[\s\S]*?<span>([\s\S]*?)<\/span>/i);
     const dateMatch = block.match(/<span class="date">([^<]+)<\/span>\s*@\s*<span class="time">([^<]+)<\/span>/i)
       ?? block.match(/<span class="date">([^<]+)<\/span>/i);
@@ -182,25 +178,11 @@ export async function parseTripleDoor(html: string, context: ParserContext): Pro
   let candidateCount = 0;
   let uncertainCount = 0;
   let pagesFetched = 0;
+  let pageHtml = html;
+  const today = getTonightKey(context.now, context.timezone);
+  const visited = new Set<string>();
 
   for (let page = 1; page <= MAX_TRIPLE_DOOR_PAGES; page += 1) {
-    const pageUrl = buildTripleDoorPageUrl(page);
-    let pageHtml: string;
-
-    if (page === 1) {
-      pageHtml = html;
-    } else {
-      try {
-        pageHtml = await fetchPage(pageUrl);
-      } catch (error) {
-        if (isMissingPaginationPage(error)) {
-          break;
-        }
-
-        throw error;
-      }
-    }
-
     const listings = extractTripleDoorListings(pageHtml);
     pagesFetched += 1;
 
@@ -211,11 +193,15 @@ export async function parseTripleDoor(html: string, context: ParserContext): Pro
     let allBeyondBufferWindow = true;
 
     for (const listing of listings) {
-      const parsedDate = parseMonthDayText(listing.dateText, context.now, context.timezone);
+      let parsedDate = parseMonthDayText(listing.dateText, context.now, context.timezone);
 
       if (!parsedDate) {
         uncertainCount += 1;
         continue;
+      }
+
+      if (today.slice(5, 7) === "12" && parsedDate.slice(0, 7) === `${today.slice(0, 4)}-01` && !/\b\d{4}\b/.test(listing.dateText)) {
+        parsedDate = `${Number(today.slice(0, 4)) + 1}${parsedDate.slice(4)}`;
       }
 
       const candidateDate = new Date(`${parsedDate}T12:00:00Z`);
@@ -262,8 +248,16 @@ export async function parseTripleDoor(html: string, context: ParserContext): Pro
       seenKeys.add(dedupeKey);
     }
 
-    if (allBeyondBufferWindow) {
+    const nextPage = nextCalendarPage(pageHtml);
+    if (allBeyondBufferWindow || !nextPage || page === MAX_TRIPLE_DOOR_PAGES || visited.has(nextPage)) {
       break;
+    }
+    visited.add(nextPage);
+    try {
+      pageHtml = await fetchPage(nextPage);
+    } catch (error) {
+      if (isMissingPaginationPage(error)) break;
+      throw error;
     }
   }
 

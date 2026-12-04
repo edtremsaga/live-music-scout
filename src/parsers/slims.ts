@@ -115,7 +115,7 @@ export function extractVenuePilotWidgetUrl(embedHtml: string): string | undefine
 }
 
 export function extractVenuePilotConfig(widgetJs: string): VenuePilotConfig | undefined {
-  const match = widgetJs.match(/window\.venuepilotSettings\s*=\s*(\{[\s\S]*?\})\s*;\s*let\s+styleEl/i);
+  const match = widgetJs.match(/window\.venuepilotSettings\s*=\s*(\{[\s\S]*?\})\s*;/i);
 
   if (!match) {
     return undefined;

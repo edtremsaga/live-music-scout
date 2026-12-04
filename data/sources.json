@@ -7,7 +7,8 @@
     "areaTags": ["Seattle", "Ballard"],
     "sourceType": "venue",
     "musicOnly": true,
-    "parserStatus": "live"
+    "parserStatus": "live",
+    "notes": "Live parser reads the public Opendate calendar embedded on Tractor Tavern's website"
   },
   {
     "name": "Sunset Tavern",
@@ -44,14 +45,14 @@
   },
   {
     "name": "Chop Suey",
-    "url": "https://chopsuey.com/tm-venue/chop-suey/",
+    "url": "https://chopsuey.com/",
     "parser": "chopSuey",
     "location": "Seattle, WA",
     "areaTags": ["Seattle", "Capitol Hill"],
     "sourceType": "venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser reads public TicketWeb-powered event rows from the official Chop Suey venue page"
+    "notes": "Live parser reads public TicketWeb-powered event rows from the official Chop Suey homepage"
   },
   {
     "name": "Showbox Presents",
@@ -67,25 +68,36 @@
   },
   {
     "name": "Conor Byrne Pub",
-    "url": "https://www.conorbyrnepub.com/#/events",
+    "url": "https://calendar.conorbyrnepub.com/all/",
     "parser": "conorByrne",
-    "location": "Seattle, WA",
+    "location": "5140 Ballard Ave NW, Seattle, WA 98107",
     "areaTags": ["Seattle", "Ballard"],
     "sourceType": "venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser uses the public VenuePilot event widget embedded on Conor Byrne Pub's official events page"
+    "notes": "Live parser reads the public calendar cards embedded on Conor Byrne Pub's official events page"
+  },
+  {
+    "name": "Blue Moon Tavern",
+    "url": "https://www.raincitywail.com/venue/blue-moon-tavern",
+    "parser": "blueMoon",
+    "location": "712 NE 45th St, Seattle, WA 98105",
+    "areaTags": ["Seattle", "University District"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads dated Blue Moon listings from the Rain City Wail venue calendar"
   },
   {
     "name": "The Crocodile",
-    "url": "https://www.ticketweb.com/events/org/243963",
+    "url": "https://calendar.thecrocodile.com/",
     "parser": "crocodile",
     "location": "Seattle, WA",
     "areaTags": ["Seattle", "Belltown"],
     "sourceType": "venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser reads The Crocodile public TicketWeb organization calendar and includes The Crocodile and Madame Lou's, includes Here-After only with explicit music signals, and excludes Hotel Crocodile, Baba Yaga, already-tracked outside venues, cancelled listings, and unrelated partner venues"
+    "notes": "Live parser reads The Crocodile's official public calendar and includes The Crocodile and Madame Lou's, includes Here-After only with explicit music signals, and excludes outside venues and cancelled listings"
   },
   {
     "name": "The Royal Room",
@@ -296,14 +308,14 @@
   },
   {
     "name": "The Lime",
-    "url": "https://thelimekirkland.com/",
-    "parser": "configuredTodo",
-    "location": "Kirkland, WA",
+    "url": "https://seattlelivetonight.com/cal/venue/the-lime-kirkland.ics",
+    "parser": "theLime",
+    "location": "8544 122nd Ave NE, Kirkland, WA 98033",
     "areaTags": ["Kirkland", "Eastside"],
     "sourceType": "venue",
     "musicOnly": true,
-    "parserStatus": "todo",
-    "notes": "parser TODO: Official events page mixes live music, sports, and recurring activities."
+    "parserStatus": "live",
+    "notes": "Reads The Lime's live-music calendar feed from SeattleLiveTonight"
   },
   {
     "name": "The Mountain Room at The R",

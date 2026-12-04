@@ -102,6 +102,22 @@ function extractImageUrl(block: string, context: ParserContext): string | undefi
 }
 
 export function extractChopSueyListings(html: string, context: ParserContext): ChopSueyListing[] {
+  const widgetRows = html.split(/<div\b[^>]*class="tw-section"[^>]*>/i).slice(1);
+  if (widgetRows.length) {
+    return widgetRows.flatMap((row) => {
+      const link = row.match(/class="tw-name"[^>]*>\s*<a\b[^>]*href="([^"]*\/tm-event\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+      const title = stripHtml(link?.[2] ?? "");
+      const timing = stripHtml(row.match(/class="tw-date-time"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "");
+      const date = parseShortDate(timing, context);
+      if (!link || !title || !date) return [];
+
+      return [{
+        title, date, time: extractShowTime(timing), url: toAbsoluteUrl(link[1], context),
+        imageUrl: extractImageUrl(row, context)
+      }];
+    });
+  }
+
   const titleAnchors = [...html.matchAll(/<a\b[^>]*href="([^"]*\/tm-event\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
     .map((match) => ({
       index: match.index ?? 0,

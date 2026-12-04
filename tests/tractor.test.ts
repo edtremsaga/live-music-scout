@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseTractor } from "../src/parsers/tractor.js";
+import { parseTractor, parseTractorCalendar } from "../src/parsers/tractor.js";
 
 const NOW = new Date("2026-05-08T12:00:00-07:00");
 const CONTEXT = {
@@ -54,4 +54,20 @@ test("parseTractor attaches card-local TicketWeb background images", () => {
   assert.equal(result.events[1].ticketPriceText, "$18.90 - $24.04");
   assert.equal(result.events[1].imageUrl, "https://i.ticketweb.com/i/00/13/38/41/83_Edp.jpg?v=4");
   assert.equal(result.events[1].imageAlt, "Hayden Everett (Album Release) w/ Junaco, Kazmyn event image");
+});
+
+test("Tractor parses the public Opendate listing with its show time", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(`
+    <div class='card confirm-card'>
+      <a href="https://app.opendate.io/e/all4doras"><strong>&quot;A Very Boy Band Christmas Party&quot;</strong></a>
+      <p class='mb-0 public-listing-date'>December 04, 2026</p>
+      <p class='mb-0 public-listing-date'>Doors: 7:00 PM - Show: 8:00 PM</p>
+    </div>`));
+  const result = await parseTractorCalendar(
+    '<iframe src="https://app.opendate.io/c/tractor-tavern-13?layout=iframe"></iframe>',
+    CONTEXT
+  );
+  assert.deepEqual(result.events.map((event) => [event.title, event.date, event.time]), [
+    ['"A Very Boy Band Christmas Party"', "2026-12-04", "8:00 PM"]
+  ]);
 });

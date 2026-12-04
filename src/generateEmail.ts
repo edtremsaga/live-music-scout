@@ -103,11 +103,11 @@ export function getSourceLinkLabel(event: Pick<RankedEvent, "url" | "sourceName"
   const url = event.url.toLowerCase();
 
   if (event.venue === "Tractor Tavern" || event.sourceName === "Tractor Tavern") {
-    return "Tractor/TicketWeb listing";
+    return url.includes("://app.opendate.io/") ? "Tractor Tavern event page" : "Tractor/TicketWeb listing";
   }
 
   if (event.sourceName === "The Crocodile" || event.venue === "The Crocodile" || event.venue === "Madame Lou's" || event.venue === "Here - After" || url.includes("ticketweb.com/events/org/243963")) {
-    return "The Crocodile/TicketWeb event page";
+    return url.includes("://calendar.thecrocodile.com/") ? "The Crocodile event page" : "The Crocodile/TicketWeb event page";
   }
 
   if (url.includes("ticketweb.com")) {
@@ -166,7 +166,11 @@ export function getSourceLinkLabel(event: Pick<RankedEvent, "url" | "sourceName"
     return "El Corazon/Funhouse event page";
   }
 
-  if (event.venue === "Slim's Last Chance" || event.sourceName === "Slim's Last Chance" || url.includes("venuepilot.com")) {
+  if (event.venue === "Jules Maes Saloon" || event.sourceName === "Jules Maes Saloon") {
+    return "Jules Maes Saloon event page";
+  }
+
+  if (event.venue === "Slim's Last Chance" || event.sourceName === "Slim's Last Chance") {
     return "Slim's Last Chance event page";
   }
 
@@ -236,18 +240,6 @@ function getTicketsLine(event: Pick<RankedEvent, "ticketPriceText">): string | u
   return ticketPriceText ? `Tickets: ${ticketPriceText}` : undefined;
 }
 
-function formatVerdict(verdict: RankedEvent["verdict"]): string {
-  if (verdict === "Go") {
-    return "Go if tickets are available.";
-  }
-
-  if (verdict === "Maybe") {
-    return "Maybe — check a clip first.";
-  }
-
-  return "Skip — probably not the kind of live music night this scout is looking for.";
-}
-
 type EventTag =
   | "album_release"
   | "single_release"
@@ -273,7 +265,6 @@ type EventTag =
 
 type WhyLineContext = {
   usedStems: Map<string, number>;
-  usedTakes: Map<string, number>;
 };
 
 type RecommendationSection = "highlight" | "alsoWorth" | "evaluated";
@@ -282,26 +273,23 @@ type KnownActCopyProfile = {
   terms: string[];
   tier: "personalFavorite" | "strongPersonalFit" | "friendShareable";
   whyDescriptor: string;
-  takeGenre: string;
 };
 
 const KNOWN_ACT_COPY_PROFILES: KnownActCopyProfile[] = [
   {
     terms: ["echo & the bunnymen"],
     tier: "personalFavorite",
-    whyDescriptor: "Landmark 1980s alt/new-wave band",
-    takeGenre: "rock"
+    whyDescriptor: "Landmark 1980s alt/new-wave band"
   },
   {
     terms: ["spyro gyra"],
     tier: "friendShareable",
-    whyDescriptor: "Known act",
-    takeGenre: "jazz-club"
+    whyDescriptor: "Known act"
   }
 ];
 
 function createWhyLineContext(): WhyLineContext {
-  return { usedStems: new Map(), usedTakes: new Map() };
+  return { usedStems: new Map() };
 }
 
 function cleanDisplayTitle(value: string | undefined): string {
@@ -807,107 +795,7 @@ function getAvailabilityLine(event: RankedEvent): string | undefined {
   return undefined;
 }
 
-function getTakeVariant(context: WhyLineContext | undefined, key: string, variants: string[]): string {
-  const usedCount = context?.usedTakes.get(key) ?? 0;
-  if (context) {
-    context.usedTakes.set(key, usedCount + 1);
-  }
-
-  return variants[usedCount % variants.length];
-}
-
-function getMyTake(event: RankedEvent, context?: WhyLineContext, section: RecommendationSection = "highlight"): string {
-  const availability = getAvailabilityLine(event);
-  const knownActProfile = getKnownActCopyProfile(event);
-
-  if (availability === "Sold out") {
-    return "Worth tracking, but it’s sold out — check resale or future dates.";
-  }
-
-  if (section === "alsoWorth") {
-    if (isRecurringRegularShow(event)) {
-      return "Solid fallback, but not one of the strongest personal-fit picks.";
-    }
-
-    if (isBakesPlacePick(event)) {
-      return getTakeVariant(context, "bakes-eastside", [
-        "Good Eastside option when you want live music without making the Seattle run.",
-        "Bellevue-area fallback if Americana/classic rock fits your mood.",
-        "Convenient Eastside option, but not the week’s strongest personal-fit pick."
-      ]);
-    }
-
-    return "Worth a look if the artist or venue fits your mood.";
-  }
-
-  if (isPersonalFavoriteKnownAct(event) && knownActProfile) {
-    return `Top personal-fit ${knownActProfile.takeGenre} pick this week.`;
-  }
-
-  if (isKnownActPick(event) && event.venue === "Dimitriou's Jazz Alley") {
-    return "Strongest sit-down jazz-club option in this report.";
-  }
-
-  if (isBakesPlacePick(event) && hasMatchReason(event, "Eastside convenience")) {
-    return getTakeVariant(context, "bakes-eastside", [
-      "Best low-friction Bellevue-area pick if you want to avoid a Seattle drive.",
-      "Good Eastside option when you want live music without making the Seattle run.",
-      "Convenient Bellevue-area pick if an easier night out is the priority."
-    ]);
-  }
-
-  if (inferEventTags(event).includes("tribute")) {
-    return "Good pick if you’re in the mood for a familiar-song night.";
-  }
-
-  if (inferEventTags(event).includes("album_release")) {
-    return "Worth prioritizing over a generic club night because it is tied to a release.";
-  }
-
-  if (isRecurringRegularShow(event)) {
-    return "Good fallback if you want a familiar late-night local show, but not the week’s most distinctive pick.";
-  }
-
-  if (isGenericTrustedClubShow(event)) {
-    return "Worth a look if you want a smaller local show, but less distinctive than the top picks.";
-  }
-
-  if (isRoyalRoomDetailsCheck(event)) {
-    return "Niche pick; check the event page before treating it as a priority.";
-  }
-
-  if (isSeatedQualityPick(event)) {
-    if (event.venue === "Tractor Tavern") {
-      return "Good choice if you want a rootsier club show with a partially seated setup.";
-    }
-
-    return "Good choice if you want a lower-friction night out.";
-  }
-
-  if (event.venue === "Tractor Tavern") {
-    return getTakeVariant(context, "tractor-roots", [
-      "Good roots-leaning Tractor pick if the bill fits your mood.",
-      "Worth a look for a Ballard club night with a rootsier tilt.",
-      "Good small-room Tractor option without treating it as the week’s only priority."
-    ]);
-  }
-
-  if (event.venue === "Conor Byrne Pub" && inferEventTags(event).includes("multi_band_bill")) {
-    return "Worth a look if you want a smaller Ballard multi-artist bill.";
-  }
-
-  if (event.verdict === "Go" && event.score >= 20) {
-    return "Strong pick for this report.";
-  }
-
-  if (event.verdict === "Go") {
-    return "Worth a look if the artist or venue fits your mood.";
-  }
-
-  return formatVerdict(event.verdict);
-}
-
-function renderHighlight(event: RankedEvent, context?: WhyLineContext, section: RecommendationSection = "highlight"): string {
+function renderHighlight(event: RankedEvent, context?: WhyLineContext): string {
   const why = buildWhyLine(event, "tonight", context);
   const timeNote = getTimeOfDayNote(event.time);
   const timeLine = timeNote ? `${event.time ?? "Unknown"} (${timeNote})` : (event.time ?? "Unknown");
@@ -923,7 +811,6 @@ function renderHighlight(event: RankedEvent, context?: WhyLineContext, section: 
     `- Time: ${timeLine}`,
     `- Location: ${location}`,
     `- Why it looks good: ${publicText(why)}`,
-    `- My take: ${publicText(getMyTake(event, context, section))}`,
     `- Source: ${formatSourceLinkMarkdown(event)}`
   ];
 
@@ -993,7 +880,7 @@ function wrapHtmlWithThumbnail(content: string, event: RankedEvent, displayTitle
   ].join("");
 }
 
-function renderHighlightHtml(event: RankedEvent, context?: WhyLineContext, section: RecommendationSection = "highlight"): string {
+function renderHighlightHtml(event: RankedEvent, context?: WhyLineContext): string {
   const why = buildWhyLine(event, "tonight", context);
   const timeNote = getTimeOfDayNote(event.time);
   const timeLine = timeNote ? `${event.time ?? "Unknown"} (${timeNote})` : (event.time ?? "Unknown");
@@ -1010,7 +897,6 @@ function renderHighlightHtml(event: RankedEvent, context?: WhyLineContext, secti
     `<li><strong>Time:</strong> ${escapeHtml(timeLine)}</li>`,
     `<li><strong>Location:</strong> ${escapeHtml(location)}</li>`,
     `<li><strong>Why it looks good:</strong> ${escapeHtml(publicText(why))}</li>`,
-    `<li><strong>My take:</strong> ${escapeHtml(publicText(getMyTake(event, context, section)))}</li>`,
     `<li><strong>Source:</strong> ${formatSourceLinkHtml(event)}</li>`,
     "</ul>"
   ];
@@ -1153,7 +1039,7 @@ function renderEvaluatedItemHtml(event: RankedEvent): string {
         ? "Not highlighted: good fit, but not one of tonight’s top picks."
         : `Not highlighted: ${buildSkipReason(event)}.`;
 
-  return `<li>${escapeHtml(title)} — ${escapeHtml(venue)}${escapeHtml(timePart)} — ${escapeHtml(publicText(reason))}${escapeHtml(ticketsPart)} ${formatSourceLinkHtml(event)}</li>`;
+  return `<li style="margin-bottom: 1em;">${escapeHtml(title)} — ${escapeHtml(venue)}${escapeHtml(timePart)} — ${escapeHtml(publicText(reason))}${escapeHtml(ticketsPart)} ${formatSourceLinkHtml(event)}</li>`;
 }
 
 function normalizeWeeklyHighlightTitle(value: string): string {
@@ -1270,55 +1156,7 @@ function countBy<T>(items: T[], getKey: (item: T) => string): Map<string, number
   return counts;
 }
 
-function buildWeeklyGroupTake(group: WeeklyHighlightGroup, context?: WhyLineContext): string {
-  const allSoldOut = group.events.every((event) => getAvailabilityLine(event) === "Sold out");
-  const representative = group.representative;
-
-  if (allSoldOut) {
-    return "Worth tracking, but it’s sold out — check resale or future dates.";
-  }
-
-  if (isKnownActPick(representative) && representative.venue === "Dimitriou's Jazz Alley") {
-    return "Strongest sit-down jazz-club option this week.";
-  }
-
-  if (isBakesPlacePick(representative) && hasMatchReason(representative, "Eastside convenience")) {
-    return getTakeVariant(context, "bakes-eastside", [
-      "Best low-friction Bellevue-area pick if you want to avoid a Seattle drive.",
-      "Good Eastside option when you want live music without making the Seattle run.",
-      "Convenient Bellevue-area pick if an easier night out is the priority."
-    ]);
-  }
-
-  if (isRecurringRegularShow(representative)) {
-    return "Good fallback if you want a familiar late-night local show, but not the week’s most distinctive pick.";
-  }
-
-  if (group.events.length > 1) {
-    return "Good weekly planning option — pick the date that works best.";
-  }
-
-  return getMyTake(representative, context, "highlight");
-}
-
-function buildWeeklyAlsoWorthGroupTake(group: WeeklyHighlightGroup, context?: WhyLineContext): string {
-  const allSoldOut = group.events.every((event) => getAvailabilityLine(event) === "Sold out");
-  if (allSoldOut) {
-    return "Worth tracking, but it’s sold out — check resale or future dates.";
-  }
-
-  if (group.events.length > 1) {
-    return "Good secondary option if that run fits your week.";
-  }
-
-  return getMyTake(group.representative, context, "alsoWorth");
-}
-
-function renderWeeklyHighlight(
-  group: WeeklyHighlightGroup,
-  context?: WhyLineContext,
-  section: RecommendationSection = "highlight"
-): string {
+function renderWeeklyHighlight(group: WeeklyHighlightGroup, context?: WhyLineContext): string {
   const representative = group.representative;
   const titleSource = group.events.length > 1 ? representative.title : representative.artist ?? representative.title;
   const title = cleanGroupedHighlightDisplayTitle(titleSource);
@@ -1337,7 +1175,6 @@ function renderWeeklyHighlight(
     `- Location: ${location}`,
     availability ? `- Availability: ${availability}` : undefined,
     `- Why it looks good: ${publicText(buildWhyLine(representative, "this week", context))}`,
-    `- My take: ${publicText(section === "alsoWorth" ? buildWeeklyAlsoWorthGroupTake(group, context) : buildWeeklyGroupTake(group, context))}`,
     ticketsLine ? `- ${ticketsLine}` : undefined,
     `- Source: ${formatSourceLinkMarkdown(representative)}`
   ]
@@ -1348,8 +1185,7 @@ function renderWeeklyHighlight(
 function renderWeeklyHighlightHtml(
   group: WeeklyHighlightGroup,
   context?: WhyLineContext,
-  includeImage = false,
-  section: RecommendationSection = "highlight"
+  includeImage = false
 ): string {
   const representative = group.representative;
   const titleSource = group.events.length > 1 ? representative.title : representative.artist ?? representative.title;
@@ -1369,7 +1205,6 @@ function renderWeeklyHighlightHtml(
     `<li><strong>Location:</strong> ${escapeHtml(location)}</li>`,
     availability ? `<li><strong>Availability:</strong> ${escapeHtml(availability)}</li>` : undefined,
     `<li><strong>Why it looks good:</strong> ${escapeHtml(publicText(buildWhyLine(representative, "this week", context)))}</li>`,
-    `<li><strong>My take:</strong> ${escapeHtml(publicText(section === "alsoWorth" ? buildWeeklyAlsoWorthGroupTake(group, context) : buildWeeklyGroupTake(group, context)))}</li>`,
     ticketsLine ? `<li><strong>Tickets:</strong> ${escapeHtml(publicText(representative.ticketPriceText))}</li>` : undefined,
     `<li><strong>Source:</strong> ${formatSourceLinkHtml(representative)}</li>`,
     "</ul>"
@@ -1831,20 +1666,20 @@ export function generateEmailPreview(now: Date, rankedEvents: RankedEvent[]): st
     `Date: ${formatTonightLong(now)}`,
     "",
     "## Tonight’s Highlights",
-    highlights.length > 0 ? highlights.map((event) => renderHighlight(event, highlightsWhyContext, "highlight")).join("\n\n") : "No strong highlights tonight."
+    highlights.length > 0 ? highlights.map((event) => renderHighlight(event, highlightsWhyContext)).join("\n\n") : "No strong highlights tonight."
   ];
 
   if (alsoWorthChecking.length > 0) {
     sections.push("");
     sections.push("## Also Worth Checking");
-    sections.push(alsoWorthChecking.map((event) => renderHighlight(event, alsoWorthWhyContext, "alsoWorth")).join("\n\n"));
+    sections.push(alsoWorthChecking.map((event) => renderHighlight(event, alsoWorthWhyContext)).join("\n\n"));
   }
 
   sections.push("");
   sections.push("## All Evaluated Shows");
   sections.push(
     remaining.length > 0
-      ? remaining.map(renderEvaluatedItem).join("\n")
+      ? remaining.map(renderEvaluatedItem).join("\n\n")
       : "No other evaluated shows tonight."
   );
   sections.push("");
@@ -1864,9 +1699,9 @@ export function generateEmailHtml(now: Date, rankedEvents: RankedEvent[]): strin
     `<p><strong>Subject:</strong> Live Music Scout — Tonight around Seattle/Bellevue</p>`,
     `<p><strong>Date:</strong> ${escapeHtml(formatTonightLong(now))}</p>`,
     "<h2>Tonight’s Highlights</h2>",
-    highlights.length > 0 ? highlights.map((event) => renderHighlightHtml(event, highlightsWhyContext, "highlight")).join("") : "<p>No strong highlights tonight.</p>",
+    highlights.length > 0 ? highlights.map((event) => renderHighlightHtml(event, highlightsWhyContext)).join("") : "<p>No strong highlights tonight.</p>",
     alsoWorthChecking.length > 0
-      ? `<h2>Also Worth Checking</h2>${alsoWorthChecking.map((event) => renderHighlightHtml(event, alsoWorthWhyContext, "alsoWorth")).join("")}`
+      ? `<h2>Also Worth Checking</h2>${alsoWorthChecking.map((event) => renderHighlightHtml(event, alsoWorthWhyContext)).join("")}`
       : "",
     "<h2>All Evaluated Shows</h2>",
     remaining.length > 0
@@ -1894,13 +1729,13 @@ export function generateWeeklyEmailPreview(
     `Date range: ${formatDateRangeLong(startKey, endKey)}`,
     "",
     "## This Week’s Highlights",
-    highlights.length > 0 ? highlights.map((group) => renderWeeklyHighlight(group, highlightsWhyContext, "highlight")).join("\n\n") : "No strong highlights this week."
+    highlights.length > 0 ? highlights.map((group) => renderWeeklyHighlight(group, highlightsWhyContext)).join("\n\n") : "No strong highlights this week."
   ];
 
   if (alsoWorthALook.length > 0) {
     sections.push("");
     sections.push("## Also Worth a Look");
-    sections.push(alsoWorthALook.map((group) => renderWeeklyHighlight(group, alsoWorthWhyContext, "alsoWorth")).join("\n\n"));
+    sections.push(alsoWorthALook.map((group) => renderWeeklyHighlight(group, alsoWorthWhyContext)).join("\n\n"));
   }
 
   if (includeEvaluatedShows) {
@@ -1931,9 +1766,9 @@ export function generateWeeklyEmailHtml(
     "<p><strong>Subject:</strong> Live Music Scout — This Week around Seattle/Bellevue</p>",
     `<p><strong>Date range:</strong> ${escapeHtml(formatDateRangeLong(startKey, endKey))}</p>`,
     "<h2>This Week’s Highlights</h2>",
-    highlights.length > 0 ? highlights.map((group) => renderWeeklyHighlightHtml(group, highlightsWhyContext, true, "highlight")).join("") : "<p>No strong highlights this week.</p>",
+    highlights.length > 0 ? highlights.map((group) => renderWeeklyHighlightHtml(group, highlightsWhyContext, true)).join("") : "<p>No strong highlights this week.</p>",
     alsoWorthALook.length > 0
-      ? `<h2>Also Worth a Look</h2>${alsoWorthALook.map((group) => renderWeeklyHighlightHtml(group, alsoWorthWhyContext, true, "alsoWorth")).join("")}`
+      ? `<h2>Also Worth a Look</h2>${alsoWorthALook.map((group) => renderWeeklyHighlightHtml(group, alsoWorthWhyContext, true)).join("")}`
       : "",
     includeEvaluatedShows ? renderWeeklyEvaluatedSectionsHtml(evaluatedByDay, highlightIds, alsoWorthALookIds) : "",
     "<p><em>Evaluated from the configured venue sources; not a complete citywide calendar.</em></p>",

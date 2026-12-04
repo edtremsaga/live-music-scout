@@ -294,3 +294,13 @@ test("Royal Room benefit concert remains plausible music", () => {
   assert.equal(classified.classification.isLikelyMusic, true);
   assert.equal(classified.classification.eventType, "music");
 });
+
+test("A concert at the New Everett Theater classifies as music", () => {
+  const event = makeEvent({
+    title: "Band After Midnight [ABBA Tribute]",
+    venue: "New Everett Theater",
+    sourceName: "New Everett Theater",
+    genreHints: ["live music", "concert"]
+  });
+  assert.equal(classifyEvent(event).classification.eventType, "music");
+});
