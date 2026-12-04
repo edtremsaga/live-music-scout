@@ -374,18 +374,6 @@
     "notes": "Live parser reads public static event rows from the Chateau Ste. Michelle summer concerts page"
   },
   {
-    "name": "Woodland Park Zoo / ZooTunes",
-    "url": "https://www.zoo.org/zootunes",
-    "parser": "zooTunes",
-    "location": "Seattle, WA",
-    "areaTags": ["Seattle", "Phinney Ridge", "Outdoor"],
-    "sourceType": "seasonal_outdoor",
-    "musicOnly": true,
-    "seasonal": true,
-    "parserStatus": "live",
-    "notes": "Live parser reads public static concert blocks from the ZooTunes page"
-  },
-  {
     "name": "Climate Pledge Arena",
     "url": "https://www.ticketmaster.com/climate-pledge-arena-tickets-seattle/venue/123894",
     "parser": "climatePledge",

@@ -25,7 +25,6 @@ test("configured allowlist includes the new venue and seasonal sources", () => {
   assert.equal(names.has("Substation Seattle"), true);
   assert.equal(names.has("Marymoor Park Concerts"), true);
   assert.equal(names.has("Chateau Ste. Michelle Summer Concerts"), true);
-  assert.equal(names.has("Woodland Park Zoo / ZooTunes"), true);
   assert.equal(names.has("Climate Pledge Arena"), true);
   assert.equal(names.has("KEXP Events"), true);
   assert.equal(names.has("Neumos"), true);
@@ -295,16 +294,6 @@ test("Marymoor Park Concerts is configured as a live seasonal outdoor source", (
   assert.match(marymoor.notes ?? "", /public static event rows/i);
 });
 
-test("Woodland Park Zoo / ZooTunes is configured as a live seasonal outdoor source", () => {
-  const sources = loadSources();
-  const zootunes = sources.find((source) => source.name === "Woodland Park Zoo / ZooTunes");
-
-  assert.ok(zootunes);
-  assert.equal(zootunes.url, "https://www.zoo.org/zootunes");
-  assert.equal(zootunes.parser, "zooTunes");
-  assert.equal(zootunes.sourceType, "seasonal_outdoor");
-  assert.equal(zootunes.seasonal, true);
-  assert.equal(zootunes.musicOnly, true);
-  assert.equal(zootunes.parserStatus, "live");
-  assert.match(zootunes.notes ?? "", /public static concert blocks/i);
+test("ZooTunes is excluded from the configured scout sources", () => {
+  assert.equal(loadSources().some((source) => source.parser === "zooTunes"), false);
 });
