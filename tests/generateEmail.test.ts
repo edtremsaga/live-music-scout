@@ -895,7 +895,7 @@ test("daily top sections apply light venue caps when one venue has many high-sco
   assert.match(highlightsSection, /### Tractor Pick/);
 });
 
-test("daily evaluated Go items left out by caps do not say they were highlighted", () => {
+test("daily evaluated music left out by caps has a bold title and no ranking note", () => {
   const picks = ["One", "Two", "Three"].map((name, index) => makeRankedEvent({
     id: `highlight-${index}`,
     title: `Highlight ${name}`,
@@ -920,8 +920,34 @@ test("daily evaluated Go items left out by caps do not say they were highlighted
     [...picks, cappedOut]
   );
 
-  assert.match(output, /Good Capped Out Pick .* Not highlighted: good fit, but not one of tonight’s top picks\./);
+  assert.match(output, /Good Capped Out Pick — Another Venue \[Event page\]/);
+  const html = generateEmailHtml(new Date("2026-04-29T12:00:00-07:00"), [...picks, cappedOut]);
+  assert.match(html, /<strong>Good Capped Out Pick<\/strong> — Another Venue/);
   assert.doesNotMatch(output, /Good Capped Out Pick .* already covered in the highlights/);
+});
+
+test("evaluated shows label event formats and bold titles in daily and weekly email", () => {
+  const shows = [
+    makeRankedEvent({ id: "jam", title: "Monday Open Jam", artist: undefined, verdict: "Skip" }),
+    makeRankedEvent({ id: "mic", title: "Neighborhood Open Mic", artist: undefined, verdict: "Skip" }),
+    makeRankedEvent({
+      id: "comedy", title: "Evening with Pat", artist: undefined, verdict: "Skip",
+      classification: { isLikelyMusic: false, musicConfidence: "High", eventType: "comedy", fitReason: "Stand-up" }
+    }),
+    makeRankedEvent({ id: "burlesque", title: "Midnight Burlesque", artist: undefined, verdict: "Skip" }),
+    makeRankedEvent({ id: "music", title: "Regular Band", artist: undefined, verdict: "Skip" })
+  ];
+  const date = new Date("2026-04-25T12:00:00-07:00");
+  const daily = generateEmailHtml(date, shows);
+  const weekly = generateWeeklyEmailHtml(date, shows, "2026-04-25", "2026-05-02");
+
+  for (const html of [daily, weekly]) {
+    assert.match(html, /<strong>Monday Open Jam<\/strong> — Test Venue — Open jam </);
+    assert.match(html, /<strong>Neighborhood Open Mic<\/strong> — Test Venue — Open mic </);
+    assert.match(html, /<strong>Evening with Pat<\/strong> — Test Venue — Comedy </);
+    assert.match(html, /<strong>Midnight Burlesque<\/strong> — Test Venue — Burlesque </);
+    assert.match(html, /<strong>Regular Band<\/strong> — Test Venue <a/);
+  }
 });
 
 test("daily html includes Also Worth Checking when Maybe items are present", () => {
@@ -1056,8 +1082,8 @@ test("weekly preview dedupes repeated multi-night highlights but keeps dated eve
   assert.doesNotMatch(output, /### .*NIGHT ONE/);
   assert.doesNotMatch(output, /### .*NIGHT TWO/);
   assert.match(output, /- Dates: Thu, Apr 30, Fri, May 1/);
-  assert.match(output, /### Thursday, April 30[\s\S]*Highlighted above\./);
-  assert.match(output, /### Friday, May 1[\s\S]*Highlighted above\./);
+  assert.match(output, /### Thursday, April 30\n- .*NIGHT ONE/);
+  assert.match(output, /### Friday, May 1\n- .*NIGHT TWO/);
 });
 
 test("weekly preview groups Sunset album-release night runs but keeps nightly evaluated entries", () => {
@@ -1097,8 +1123,8 @@ test("weekly preview groups Sunset album-release night runs but keeps nightly ev
   assert.doesNotMatch(output, /### Zookraught, OGRE, Miscomings, Constant Lovers/);
   assert.doesNotMatch(output, /### Zookraught, Black Ends, LOOLOWNINGEN/);
   assert.match(output, /- Dates: Fri, May 1, Sat, May 2/);
-  assert.match(output, /### Friday, May 1[\s\S]*Zookraught, OGRE, Miscomings, Constant Lovers[\s\S]*Highlighted above\./);
-  assert.match(output, /### Saturday, May 2[\s\S]*Zookraught, Black Ends, LOOLOWNINGEN & THE FAR EAST IDIOTS[\s\S]*Highlighted above\./);
+  assert.match(output, /### Friday, May 1[\s\S]*Zookraught, OGRE, Miscomings, Constant Lovers/);
+  assert.match(output, /### Saturday, May 2[\s\S]*Zookraught, Black Ends, LOOLOWNINGEN & THE FAR EAST IDIOTS/);
 });
 
 test("weekly display titles remove decorative standalone emojis near punctuation", () => {
@@ -1191,7 +1217,7 @@ test("weekly preview caps highlights and adds also worth a look", () => {
   assert.doesNotMatch(highlightsSection, /### Weekly Pick 7/);
   assert.match(alsoWorthSection, /### Weekly Pick 7/);
   assert.match(alsoWorthSection, /### Weekly Pick 8/);
-  assert.match(output, /Weekly Pick 7 — Venue 7[\s\S]*Also worth a look above\./);
+  assert.match(output, /Weekly Pick 7 — Venue 7 \[Event page\]/);
   assert.doesNotMatch(alsoWorthSection, /### Weekly Pick 1/);
 });
 
@@ -1551,8 +1577,8 @@ test("weekly evaluated shows suppress BOTH SHOWS aggregate when nightly entries 
   assert.match(output, /### KEXP's Roadhouse Presents: Vincent Neil Emerson w\/ Kade Hoffman/);
   assert.match(output, /- Dates: Fri, May 1, Sat, May 2/);
   assert.doesNotMatch(output, /### Friday, May 1[\s\S]*BOTH SHOWS/);
-  assert.match(output, /### Friday, May 1[\s\S]*NIGHT ONE[\s\S]*Highlighted above\./);
-  assert.match(output, /### Saturday, May 2[\s\S]*NIGHT TWO[\s\S]*Highlighted above\./);
+  assert.match(output, /### Friday, May 1[\s\S]*NIGHT ONE/);
+  assert.match(output, /### Saturday, May 2[\s\S]*NIGHT TWO/);
 });
 
 test("weekly evaluated shows keep BOTH SHOWS listing when no nightly entries exist", () => {
@@ -1576,7 +1602,7 @@ test("weekly evaluated shows keep BOTH SHOWS listing when no nightly entries exi
     "2026-05-03"
   );
 
-  assert.match(output, /### Friday, May 1[\s\S]*BOTH SHOWS[\s\S]*Highlighted above\./);
+  assert.match(output, /### Friday, May 1[\s\S]*BOTH SHOWS/);
 });
 
 test("weekly highlights apply a light venue diversity cap when alternatives exist", () => {
@@ -1951,7 +1977,7 @@ test("ambiguous Royal Room wording stays soft in evaluated shows", () => {
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: unclear from listing — check details if the title interests you\./);
+  assert.match(output, /Royal Room[^\n]*\[Royal Room event page\]/);
 });
 
 test("obvious STG non-music wording is specific", () => {
@@ -1992,7 +2018,7 @@ test("obvious STG non-music wording is specific", () => {
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: theater\/ballet\/film, not this scout’s target\./);
+  assert.match(output, /Theater, ballet or film/);
 });
 
 test("STG workshop and audition wording is specific", () => {
@@ -2033,12 +2059,12 @@ test("STG workshop and audition wording is specific", () => {
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: workshop\/audition, not this scout’s target\./);
+  assert.match(output, /Workshop or audition/);
   assert.doesNotMatch(output, /DANCE This Workshop \+ Auditions[\s\S]*maybe — check a clip first/);
 });
 
 
-test("weekly preview uses music-fit wording for STG music acts outside the sweet spot", () => {
+test("weekly preview lists lower-ranked STG music without a ranking note", () => {
   const highlighted = makeRankedEvent({
     id: "highlighted",
     title: "Clear Headliner",
@@ -2076,11 +2102,11 @@ test("weekly preview uses music-fit wording for STG music acts outside the sweet
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: live music, but probably outside your usual sweet spot\./);
+  assert.match(output, /Helloween — The Paramount Theatre \[STG event page\]/);
   assert.doesNotMatch(output, /Helloween[\s\S]*probably not a live-music fit/);
 });
 
-test("weekly preview uses softer wording for likely-music Nectar listings", () => {
+test("weekly preview labels recurring jams at Nectar", () => {
   const highlighted = makeRankedEvent({
     id: "highlighted",
     title: "Clear Headliner",
@@ -2117,11 +2143,11 @@ test("weekly preview uses softer wording for likely-music Nectar listings", () =
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: recurring jam night — real music, but not one of the top weekly picks\./);
+  assert.match(output, /Recurring jam night/);
   assert.doesNotMatch(output, /Mo' Jam Mondays[\s\S]*probably not a live-music fit/);
 });
 
-test("weekly preview uses local-band wording for non-highlighted Skylark listings", () => {
+test("weekly preview lists non-highlighted Skylark bands without a ranking note", () => {
   const highlighted = makeRankedEvent({
     id: "highlighted",
     title: "Clear Headliner",
@@ -2158,7 +2184,7 @@ test("weekly preview uses local-band wording for non-highlighted Skylark listing
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: local-band listing — check a clip first\./);
+  assert.match(output, /Swinson, The Rolling Thunder, Will Rainier & the Pines — Skylark Cafe \[Skylark Cafe event page\]/);
   assert.doesNotMatch(output, /Swinson, The Rolling Thunder, Will Rainier & the Pines[\s\S]*probably not a live-music fit/);
 });
 
@@ -2199,7 +2225,7 @@ test("weekly preview uses mixed-format wording for Dina Martina", () => {
     "2026-05-03"
   );
 
-  assert.match(output, /Not highlighted: mixed-format performance — not this scout’s main music target\./);
+  assert.match(output, /Mixed-format performance/);
 });
 
 test("recurring jam nights do not become weekly highlights by default", () => {
@@ -2240,7 +2266,7 @@ test("recurring jam nights do not become weekly highlights by default", () => {
   );
 
   assert.doesNotMatch(output, /## This Week’s Highlights[\s\S]*### Mo' Jam Mondays/);
-  assert.match(output, /Mo' Jam Mondays — Nectar Lounge[\s\S]*Not highlighted: recurring jam night — real music, but not one of the top weekly picks\./);
+  assert.match(output, /Mo' Jam Mondays — Nectar Lounge[\s\S]*Recurring jam night/);
 });
 
 test("weekly preview does not merge unrelated shows that share generic words", () => {
@@ -2316,7 +2342,7 @@ test("postponed events cannot become weekly highlights and get status-aware word
   );
 
   assert.doesNotMatch(output, /## This Week’s Highlights[\s\S]*### VNV Nation – Postponed/);
-  assert.match(output, /VNV Nation – Postponed[\s\S]*Not highlighted: postponed\/rescheduled — check the source for current status\./);
+  assert.match(output, /VNV Nation – Postponed[\s\S]*postponed\/rescheduled — check the source for current status/);
   assert.doesNotMatch(output, /VNV Nation – Postponed[\s\S]*maybe — check a clip first/);
 });
 
@@ -2374,8 +2400,8 @@ test("cancelled or rescheduled events get status-aware wording in nightly previe
 
   assert.doesNotMatch(output, /## Tonight’s Highlights[\s\S]*### Artist Name – Cancelled/);
   assert.doesNotMatch(output, /## Tonight’s Highlights[\s\S]*### Artist Name – Rescheduled/);
-  assert.match(output, /Artist Name – Cancelled[\s\S]*Not highlighted: postponed\/rescheduled — check the source for current status\./);
-  assert.match(output, /Artist Name – Rescheduled[\s\S]*Not highlighted: postponed\/rescheduled — check the source for current status\./);
+  assert.match(output, /Artist Name – Cancelled[\s\S]*postponed\/rescheduled — check the source for current status/);
+  assert.match(output, /Artist Name – Rescheduled[\s\S]*postponed\/rescheduled — check the source for current status/);
 });
 
 test("valid events stay highlight-eligible even if description mentions a past reschedule", () => {

@@ -703,87 +703,27 @@ function buildWhyLine(event: RankedEvent, timeframe = "tonight", context?: WhyLi
   return getVenueFallbackLine(event, timeframe, usedCount);
 }
 
-function buildSkipReason(event: RankedEvent): string {
-  const statusIssueReason = getEventStatusIssueReason(event);
-  if (statusIssueReason) {
-    return statusIssueReason;
+function getEvaluatedNote(event: RankedEvent): string | undefined {
+  const status = getEventStatusIssueReason(event);
+  if (status) return status;
+
+  const title = `${event.title} ${event.artist ?? ""}`;
+  if (/\bopen[ -]mic\b/i.test(title)) return "Open mic";
+  if (/\bopen[ -]jam\b/i.test(title)) return "Open jam";
+  if (isRecurringJamNight(event)) return "Recurring jam night";
+  if (/\bburlesque\b/i.test(title)) return "Burlesque";
+  if (isMixedFormatPerformance(event)) return "Mixed-format performance";
+
+  switch (event.classification.eventType) {
+    case "comedy": return "Comedy";
+    case "talk": return "Talk or podcast";
+    case "dance": return "Dance event";
+    case "theater":
+      return /\b(?:workshop|auditions?|class|yoga)\b/i.test(`${title} ${event.classification.exclusionReason ?? ""}`)
+        ? "Workshop or audition"
+        : "Theater, ballet or film";
+    default: return undefined;
   }
-
-  const blob = getEventTextBlob(event);
-
-  if (!event.classification.isLikelyMusic) {
-    if (event.sourceName === "The Royal Room" && event.classification.eventType === "unknown") {
-      return "unclear from listing — check details if the title interests you";
-    }
-
-    if (event.classification.eventType === "talk" || event.classification.eventType === "comedy") {
-      return event.sourceName === "STG Presents"
-        ? "appears to be comedy/talk rather than live music"
-        : "appears to be comedy/talk rather than live music";
-    }
-
-    if (event.classification.eventType === "theater" || event.classification.eventType === "dance") {
-      if (event.sourceName === "STG Presents" && /\b(workshop|audition|class|yoga)\b/i.test(event.classification.exclusionReason ?? blob)) {
-        return "workshop/audition, not this scout’s target";
-      }
-
-      return event.sourceName === "STG Presents"
-        ? "theater/ballet/film, not this scout’s target"
-        : "probably not a live-music fit";
-    }
-
-    if (event.sourceName === "The Royal Room") {
-      return "possible music event, but the listing is too sparse to rank confidently";
-    }
-
-    if (isMixedFormatPerformance(event)) {
-      return "mixed-format performance — not this scout’s main music target";
-    }
-
-    if (
-      event.sourceName === "Nectar Lounge"
-      || event.sourceName === "Hidden Hall"
-      || event.sourceName === "Skylark Cafe"
-      || event.sourceName === "Bake's Place"
-      || event.sourceName === "The Triple Door"
-    ) {
-      return isLocalBandBill(event)
-        ? "local-band listing — check a clip first"
-        : "possible music event, but the listing is too sparse to rank confidently";
-    }
-
-    return "probably not a live-music fit";
-  }
-
-  if (isRecurringJamNight(event)) {
-    return "recurring jam night — real music, but not one of the top weekly picks";
-  }
-
-  if (isMixedFormatPerformance(event)) {
-    return "mixed-format performance — not this scout’s main music target";
-  }
-
-  if (event.sourceName === "STG Presents") {
-    return hasHarderEdgeCue(blob)
-      ? "live music, but probably outside your usual sweet spot"
-      : "music event, but not as strong as the better options this week";
-  }
-
-  if (
-    event.sourceName === "Nectar Lounge"
-    || event.sourceName === "Hidden Hall"
-    || event.sourceName === "Skylark Cafe"
-  ) {
-    return isLocalBandBill(event)
-      ? "local-band listing — check a clip first"
-      : "music event, but not as strong as the better options this week";
-  }
-
-  return "music event, but not as strong as the better options this week";
-}
-
-function hasHarderEdgeCue(blob: string): boolean {
-  return ["metal", "hardcore", "deathcore", "thrash", "punk", "heavy", "helloween"].some((term) => blob.includes(term));
 }
 
 function getAvailabilityLine(event: RankedEvent): string | undefined {
@@ -1013,16 +953,9 @@ function renderEvaluatedItem(event: RankedEvent): string {
   const venue = publicText(event.venue);
   const timePart = event.time ? ` — ${event.time}` : "";
   const ticketsPart = getTicketsLine(event) ? ` — ${getTicketsLine(event)}` : "";
-  const reason =
-    hasEventStatusIssue(event)
-      ? `Not highlighted: ${buildSkipReason(event)}.`
-      : event.verdict === "Maybe"
-      ? "Highlight-worthy, but a lighter fit than the top picks."
-      : event.verdict === "Go"
-        ? "Not highlighted: good fit, but not one of tonight’s top picks."
-        : `Not highlighted: ${buildSkipReason(event)}.`;
+  const note = getEvaluatedNote(event);
 
-  return `- ${title} — ${venue}${timePart} — ${publicText(reason)}${ticketsPart} ${formatSourceLinkMarkdown(event)}`;
+  return `- ${title} — ${venue}${timePart}${note ? ` — ${publicText(note)}` : ""}${ticketsPart} ${formatSourceLinkMarkdown(event)}`;
 }
 
 function renderEvaluatedItemHtml(event: RankedEvent): string {
@@ -1030,16 +963,9 @@ function renderEvaluatedItemHtml(event: RankedEvent): string {
   const venue = publicText(event.venue);
   const timePart = event.time ? ` — ${event.time}` : "";
   const ticketsPart = getTicketsLine(event) ? ` — ${getTicketsLine(event)}` : "";
-  const reason =
-    hasEventStatusIssue(event)
-      ? `Not highlighted: ${buildSkipReason(event)}.`
-      : event.verdict === "Maybe"
-      ? "Highlight-worthy, but a lighter fit than the top picks."
-      : event.verdict === "Go"
-        ? "Not highlighted: good fit, but not one of tonight’s top picks."
-        : `Not highlighted: ${buildSkipReason(event)}.`;
+  const note = getEvaluatedNote(event);
 
-  return `<li style="margin-bottom: 1em;">${escapeHtml(title)} — ${escapeHtml(venue)}${escapeHtml(timePart)} — ${escapeHtml(publicText(reason))}${escapeHtml(ticketsPart)} ${formatSourceLinkHtml(event)}</li>`;
+  return `<li style="margin-bottom: 1em;"><strong>${escapeHtml(title)}</strong> — ${escapeHtml(venue)}${escapeHtml(timePart)}${note ? ` — ${escapeHtml(publicText(note))}` : ""}${escapeHtml(ticketsPart)} ${formatSourceLinkHtml(event)}</li>`;
 }
 
 function normalizeWeeklyHighlightTitle(value: string): string {
@@ -1223,8 +1149,6 @@ export function selectWeeklyEmailSections(rankedEvents: RankedEvent[]): {
   highlights: WeeklyHighlightGroup[];
   alsoWorthALook: WeeklyHighlightGroup[];
   evaluatedByDay: Map<string, RankedEvent[]>;
-  highlightIds: Set<string>;
-  alsoWorthALookIds: Set<string>;
 } {
   const highlightCandidates = rankedEvents
     .filter(
@@ -1340,8 +1264,6 @@ export function selectWeeklyEmailSections(rankedEvents: RankedEvent[]): {
     alsoWorthALook.push(group);
   }
 
-  const highlightIds = new Set(highlights.flatMap((group) => group.events.map((event) => event.id)));
-  const alsoWorthALookIds = new Set(alsoWorthALook.flatMap((group) => group.events.map((event) => event.id)));
   const evaluatedByDay = new Map<string, RankedEvent[]>();
   const aggregateMultiNightKeysWithNightlyEntries = new Set(
     rankedEvents
@@ -1359,33 +1281,11 @@ export function selectWeeklyEmailSections(rankedEvents: RankedEvent[]): {
     evaluatedByDay.set(event.date, existing);
   }
 
-  return { highlights, alsoWorthALook, evaluatedByDay, highlightIds, alsoWorthALookIds };
-}
-
-function renderWeeklyEvaluatedItem(event: RankedEvent, isHighlighted: boolean, isAlsoWorthALook = false): string {
-  const reason = getWeeklyEvaluatedReason(event, isHighlighted, isAlsoWorthALook);
-  const title = getEventDisplayTitle(event);
-  const venue = publicText(event.venue);
-  const timePart = event.time ? ` — ${event.time}` : "";
-  const ticketsPart = getTicketsLine(event) ? ` — ${getTicketsLine(event)}` : "";
-
-  return `- ${title} — ${venue}${timePart} — ${publicText(reason)}${ticketsPart} ${formatSourceLinkMarkdown(event)}`;
-}
-
-function renderWeeklyEvaluatedItemHtml(event: RankedEvent, isHighlighted: boolean, isAlsoWorthALook = false): string {
-  const reason = getWeeklyEvaluatedReason(event, isHighlighted, isAlsoWorthALook);
-  const title = getEventDisplayTitle(event);
-  const venue = publicText(event.venue);
-  const timePart = event.time ? ` — ${event.time}` : "";
-  const ticketsPart = getTicketsLine(event) ? ` — ${getTicketsLine(event)}` : "";
-
-  return `<li>${escapeHtml(title)} — ${escapeHtml(venue)}${escapeHtml(timePart)} — ${escapeHtml(publicText(reason))}${escapeHtml(ticketsPart)} ${formatSourceLinkHtml(event)}</li>`;
+  return { highlights, alsoWorthALook, evaluatedByDay };
 }
 
 function renderWeeklyEvaluatedSections(
-  evaluatedByDay: Map<string, RankedEvent[]>,
-  highlightIds: Set<string>,
-  alsoWorthALookIds: Set<string>
+  evaluatedByDay: Map<string, RankedEvent[]>
 ): string[] {
   const sections = ["", "## Evaluated Shows by Day"];
 
@@ -1397,16 +1297,14 @@ function renderWeeklyEvaluatedSections(
   for (const [dateKey, events] of Array.from(evaluatedByDay.entries()).sort(([a], [b]) => a.localeCompare(b))) {
     sections.push("");
     sections.push(`### ${formatDateKeyWeekday(dateKey)}`);
-    sections.push(events.map((event) => renderWeeklyEvaluatedItem(event, highlightIds.has(event.id), alsoWorthALookIds.has(event.id))).join("\n"));
+    sections.push(events.map(renderEvaluatedItem).join("\n"));
   }
 
   return sections;
 }
 
 function renderWeeklyEvaluatedSectionsHtml(
-  evaluatedByDay: Map<string, RankedEvent[]>,
-  highlightIds: Set<string>,
-  alsoWorthALookIds: Set<string>
+  evaluatedByDay: Map<string, RankedEvent[]>
 ): string {
   return [
     "<h2>Evaluated Shows by Day</h2>",
@@ -1416,7 +1314,7 @@ function renderWeeklyEvaluatedSectionsHtml(
           .sort(([a], [b]) => a.localeCompare(b))
           .map(
             ([dateKey, events]) =>
-              `<h3>${escapeHtml(formatDateKeyWeekday(dateKey))}</h3><ul>${events.map((event) => renderWeeklyEvaluatedItemHtml(event, highlightIds.has(event.id), alsoWorthALookIds.has(event.id))).join("")}</ul>`
+              `<h3>${escapeHtml(formatDateKeyWeekday(dateKey))}</h3><ul>${events.map(renderEvaluatedItemHtml).join("")}</ul>`
           )
           .join("")
   ].join("");
@@ -1546,8 +1444,8 @@ function renderWeeklyAlsoWorthSlack(group: WeeklyHighlightGroup): string {
     .join("\n");
 }
 
-function renderWeeklyEvaluatedItemSlack(event: RankedEvent, isHighlighted: boolean, isAlsoWorthALook = false): string {
-  const reason = getWeeklyEvaluatedReason(event, isHighlighted, isAlsoWorthALook);
+function renderWeeklyEvaluatedItemSlack(event: RankedEvent): string {
+  const note = getEvaluatedNote(event);
   const title = getEventDisplayTitle(event);
   const venue = publicText(event.venue);
   const heading = [venue, event.time]
@@ -1557,7 +1455,7 @@ function renderWeeklyEvaluatedItemSlack(event: RankedEvent, isHighlighted: boole
   const headingSuffix = heading ? ` — ${heading}` : "";
   return [
     `• ${escapeSlackStyledText(title)}${headingSuffix}`,
-    `  ${escapeSlackText(reason)}`,
+    ...(note ? [`  ${escapeSlackText(note)}`] : []),
     `  Source: ${formatSourceLabelSlack(event)}`
   ].join("\n");
 }
@@ -1568,7 +1466,7 @@ export function generateWeeklySlackReport(
   endKey: string,
   options: WeeklyEmailOptions = {}
 ): string {
-  const { highlights, alsoWorthALook, evaluatedByDay, highlightIds, alsoWorthALookIds } = selectWeeklyEmailSections(rankedEvents);
+  const { highlights, alsoWorthALook, evaluatedByDay } = selectWeeklyEmailSections(rankedEvents);
   const includeEvaluatedShows = options.includeEvaluatedShows ?? false;
   const highlightsWhyContext = createWhyLineContext();
   const sections: string[] = [
@@ -1598,7 +1496,7 @@ export function generateWeeklySlackReport(
       for (const [dateKey, events] of Array.from(evaluatedByDay.entries()).sort(([a], [b]) => a.localeCompare(b))) {
         sections.push("");
         sections.push(escapeSlackText(formatDateKeyWeekday(dateKey)));
-        sections.push(events.map((event) => renderWeeklyEvaluatedItemSlack(event, highlightIds.has(event.id), alsoWorthALookIds.has(event.id))).join("\n"));
+        sections.push(events.map(renderWeeklyEvaluatedItemSlack).join("\n"));
       }
     }
   }
@@ -1607,52 +1505,6 @@ export function generateWeeklySlackReport(
   sections.push("Evaluated from configured venue sources; not a complete citywide calendar.");
 
   return sections.join("\n");
-}
-
-function getWeeklyEvaluatedReason(event: RankedEvent, isHighlighted: boolean, isAlsoWorthALook = false): string {
-  if (isHighlighted) {
-    return "Highlighted above.";
-  }
-
-  if (isAlsoWorthALook) {
-    return "Also worth a look above.";
-  }
-
-  if (hasEventStatusIssue(event)) {
-    return `Not highlighted: ${buildSkipReason(event)}.`;
-  }
-
-  if (isRecurringJamNight(event)) {
-    return "Not highlighted: recurring jam night — real music, but not one of the top weekly picks.";
-  }
-
-  if (isMixedFormatPerformance(event)) {
-    return "Not highlighted: mixed-format performance — not this scout’s main music target.";
-  }
-
-  if (isLocalBandBill(event) && event.verdict !== "Go") {
-    return "Not highlighted: local-band listing — check a clip first.";
-  }
-
-  const skipReason = buildSkipReason(event);
-
-  if (event.verdict === "Maybe") {
-    if (skipReason === "live music, but probably outside your usual sweet spot") {
-      return "Not highlighted: live music, but probably outside your usual sweet spot.";
-    }
-
-    if (skipReason === "music event, but not as strong as the better options this week") {
-      return "Not highlighted: maybe — check a clip first.";
-    }
-
-    return `Not highlighted: ${skipReason}.`;
-  }
-
-  if (event.verdict === "Go") {
-    return "Not highlighted: good fit, but not one of the top weekly picks.";
-  }
-
-  return `Not highlighted: ${skipReason}.`;
 }
 
 export function generateEmailPreview(now: Date, rankedEvents: RankedEvent[]): string {
@@ -1719,7 +1571,7 @@ export function generateWeeklyEmailPreview(
   endKey: string,
   options: WeeklyEmailOptions = {}
 ): string {
-  const { highlights, alsoWorthALook, evaluatedByDay, highlightIds, alsoWorthALookIds } = selectWeeklyEmailSections(rankedEvents);
+  const { highlights, alsoWorthALook, evaluatedByDay } = selectWeeklyEmailSections(rankedEvents);
   const includeEvaluatedShows = options.includeEvaluatedShows ?? true;
   const highlightsWhyContext = createWhyLineContext();
   const alsoWorthWhyContext = createWhyLineContext();
@@ -1739,7 +1591,7 @@ export function generateWeeklyEmailPreview(
   }
 
   if (includeEvaluatedShows) {
-    sections.push(...renderWeeklyEvaluatedSections(evaluatedByDay, highlightIds, alsoWorthALookIds));
+    sections.push(...renderWeeklyEvaluatedSections(evaluatedByDay));
   }
 
   sections.push("");
@@ -1755,7 +1607,7 @@ export function generateWeeklyEmailHtml(
   endKey: string,
   options: WeeklyEmailOptions = {}
 ): string {
-  const { highlights, alsoWorthALook, evaluatedByDay, highlightIds, alsoWorthALookIds } = selectWeeklyEmailSections(rankedEvents);
+  const { highlights, alsoWorthALook, evaluatedByDay } = selectWeeklyEmailSections(rankedEvents);
   const includeEvaluatedShows = options.includeEvaluatedShows ?? true;
   const highlightsWhyContext = createWhyLineContext();
   const alsoWorthWhyContext = createWhyLineContext();
@@ -1770,7 +1622,7 @@ export function generateWeeklyEmailHtml(
     alsoWorthALook.length > 0
       ? `<h2>Also Worth a Look</h2>${alsoWorthALook.map((group) => renderWeeklyHighlightHtml(group, alsoWorthWhyContext, true)).join("")}`
       : "",
-    includeEvaluatedShows ? renderWeeklyEvaluatedSectionsHtml(evaluatedByDay, highlightIds, alsoWorthALookIds) : "",
+    includeEvaluatedShows ? renderWeeklyEvaluatedSectionsHtml(evaluatedByDay) : "",
     "<p><em>Evaluated from the configured venue sources; not a complete citywide calendar.</em></p>",
     "</body></html>"
   ].join("");
