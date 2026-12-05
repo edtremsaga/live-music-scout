@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { classifyEvent } from "../src/classifyEvents.js";
+import { generateEmailPreview } from "../src/generateEmail.js";
+import { parsers } from "../src/parsers/index.js";
 import { extractStgListings, parseStg } from "../src/parsers/stg.js";
 import type { ParserContext } from "../src/types.js";
 
@@ -87,6 +89,36 @@ const MISSING_LINK_HTML = `
     </div>
   </article>
 `;
+
+test("STG reports both comedy showtimes and labels a ballet class without mistaking its duration for a second show", async (t) => {
+  const card = (title: string, path: string, venue: string, time: string, description: string, alt: string) => `
+    <article class="mec-event-article">
+      <div class="mec-event-image"><img src="show.jpg" alt="${alt}"></div>
+      <h3 class="mec-event-title"><a href="/events/${path}/">${title}</a><span>Repeating Event</span></h3>
+      <div class="mec-event-description">${venue}<br>${description}</div>
+      <div class="mec-venue-details"><span>${venue}</span></div>
+      <span class="mec-start-date-label">Dec 5</span>
+      <span class="mec-start-time">${time}</span>
+    </article>`;
+  const html = card("Amber Autry", "amber-autry", "The Neptune Theatre", "7:00 PM",
+    "Saturday, Dec. 5, 2026<br>7pm &amp; 9:30pm", "Photo of Amber Autry")
+    + card("Adult Ballet with Mark Haim – Fall", "adult-ballet", "Kerry Hall", "10:00 AM",
+      "Saturday, Dec. 5, 2026<br>10am – 11:30am", "Adult ballet class poster featuring Mark Haim");
+  const request = t.mock.method(globalThis, "fetch", async () => new Response(
+    '<div class="mec-cost">Genres</div><dd>Comedy</dd>'
+  ));
+  const now = new Date("2026-12-05T10:00:00-08:00");
+  const result = await parsers.stg(html, { ...BASE_CONTEXT, now });
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(request.mock.calls[0].arguments[0], "https://www.stgpresents.org/events/amber-autry/");
+  const ranked = result.events.map((event) => ({
+    ...classifyEvent(event),
+    score: 0, verdict: "Skip" as const, matchReasons: [], isSeen: false
+  }));
+  const report = generateEmailPreview(now, ranked);
+  assert.match(report, /Amber Autry.*7:00 PM \/ 9:30 PM — Comedy/);
+  assert.match(report, /Adult Ballet with Mark Haim.*10:00 AM — Dance class/);
+});
 
 test("extractStgListings keeps event URLs scoped to each event card", () => {
   const listings = extractStgListings(SAMPLE_HTML);

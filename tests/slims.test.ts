@@ -141,3 +141,13 @@ test("isClearlySkippedSlimsEvent filters obvious non-music events without droppi
     date: "2026-05-05"
   }), false);
 });
+
+test("Slim's keeps music bills described as rock classics and includes public dance classes", () => {
+  assert.equal(isClearlySkippedSlimsEvent({
+    name: "Festival of Friends: Bandmixers",
+    description: "Punk-infused renditions of rock classics and modern favorites."
+  }), false);
+  assert.equal(isClearlySkippedSlimsEvent({ name: "Dance Class" }), false);
+  assert.equal(isClearlySkippedSlimsEvent({ name: "Dance Class", description: "Private event" }), true);
+  assert.equal(isClearlySkippedSlimsEvent({ name: "Photography Class" }), true);
+});

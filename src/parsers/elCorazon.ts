@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, extractTime, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
+import { fetchPage } from "../fetchPage.js";
+import { isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const EL_CORAZON_BASE_URL = "https://www.elcorazonseattle.com";
@@ -11,6 +13,7 @@ type ElCorazonListing = {
   artist: string;
   dateText: string;
   date?: string;
+  endDate?: string;
   time?: string;
   venue: string;
   url: string;
@@ -82,14 +85,39 @@ function isClearlySkippedListing(listing: ElCorazonListing): boolean {
   const blob = `${listing.title} ${listing.artist} ${listing.description ?? ""}`.toLowerCase();
 
   return (
-    blob.includes("private event")
+    isNonPublicShow(listing.title)
+    || blob.includes("private event")
     || blob.includes("closed for")
-    || blob.includes("comedy")
     || blob.includes("wrestling")
   );
 }
 
 export function extractElCorazonListings(html: string, context: ParserContext): ElCorazonListing[] {
+  const calendarCards = html.split(/<div role="listitem" class="ec-col-item w-dyn-item">/).slice(1);
+  if (calendarCards.length) {
+    const listings = calendarCards.flatMap((card) => {
+      const room = getClassText(card, "venue");
+      const venue = room === "The Funhouse" ? room : /(?:^| - )El Coraz[oó]n$/i.test(room ?? "") ? "El Corazón" : undefined;
+      const title = getClassText(card, "title");
+      const dateText = getClassText(card, "start-date");
+      const path = card.match(/<a href="(\/shows\/[^"\s]+)"/i)?.[1];
+      if (!venue || !title || !dateText || !path) return [];
+      const date = parseMonthDayText(dateText, context.now, context.timezone);
+      if (!date) return [];
+      const ends = getClassText(card, "end-date");
+      const supports = getClassText(card, "calendar-supports");
+      return [{
+        venue, title, dateText, date,
+        endDate: ends ? parseMonthDayText(ends, context.now, context.timezone) : undefined,
+        artist: getClassText(card, "calendar-headliners") ?? title,
+        time: extractTime(getClassText(card, "show-time-cal") ?? ""),
+        url: toAbsoluteElCorazonUrl(path),
+        description: supports ? `Supporting Talent: ${supports}` : undefined
+      }];
+    });
+    return [...new Map(listings.map((listing) => [[listing.venue, listing.date, listing.time, listing.url].join("|"), listing])).values()];
+  }
+
   const blocks = html.split(/<div role="listitem" class="uui-layout88_item w-dyn-item">/).slice(1);
   const listings: ElCorazonListing[] = [];
 
@@ -135,7 +163,40 @@ export function extractElCorazonListings(html: string, context: ParserContext): 
 }
 
 export function parseElCorazon(html: string, context: ParserContext): ParserResult {
-  const listings = extractElCorazonListings(html, context);
+  return buildReport(extractElCorazonListings(html, context), context);
+}
+
+export async function loadElCorazonCalendar(context: ParserContext): Promise<{
+  listings: ElCorazonListing[];
+  coverage: "calendar" | "homepage";
+}> {
+  try {
+    const page = await fetchPage(context.source.url);
+    const listings = extractElCorazonListings(page, context);
+    if (page.includes('class="ec-col-item w-dyn-item"') && listings.length) {
+      return { listings, coverage: "calendar" };
+    }
+  } catch {
+    // The homepage can still provide near-term listings when the full calendar fails.
+  }
+  return {
+    listings: extractElCorazonListings(await fetchPage(`${EL_CORAZON_BASE_URL}/`), context),
+    coverage: "homepage"
+  };
+}
+
+export async function runElCorazonCalendar(context: ParserContext): Promise<ParserResult> {
+  const { listings, coverage } = await loadElCorazonCalendar(context);
+  const result = buildReport(listings, context);
+  return {
+    ...result,
+    statusMessage: coverage === "calendar"
+      ? `${result.statusMessage} from the full official calendar`
+      : `${result.statusMessage}; full calendar could not be verified, using the homepage only`
+  };
+}
+
+function buildReport(listings: ElCorazonListing[], context: ParserContext): ParserResult {
   const events: LiveMusicEvent[] = [];
   const seenKeys = new Set<string>();
   const todayKey = getTonightKey(context.now, context.timezone);

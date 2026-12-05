@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, extractTime, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
+import { getPublicShowFormat } from "../eventFormat.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
@@ -77,7 +78,7 @@ function hasExcludedVenue(blockText: string): boolean {
   return EXCLUDED_VENUES.some((venue) => new RegExp(`\\b${venue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(blockText));
 }
 
-function isHereAfterMusicListing(title: string, description?: string): boolean {
+function isHereAfterReportListing(title: string, description?: string): boolean {
   const blob = `${title} ${description ?? ""}`.toLowerCase();
   const musicSignals = [
     "album release",
@@ -104,7 +105,7 @@ function isHereAfterMusicListing(title: string, description?: string): boolean {
     "tour"
   ];
 
-  return musicSignals.some((signal) => blob.includes(signal));
+  return Boolean(getPublicShowFormat(title, description)) || musicSignals.some((signal) => blob.includes(signal));
 }
 
 function collectGenreHints(listing: CrocodileListing): string[] {
@@ -192,7 +193,7 @@ export function extractCrocodileListings(html: string, context: ParserContext): 
 
     const title = anchor.title;
     const description = makeDescription(blockText, title, venue);
-    if (venue === "Here - After" && !isHereAfterMusicListing(title, description)) {
+    if (venue === "Here - After" && !isHereAfterReportListing(title, description)) {
       continue;
     }
 
@@ -222,7 +223,7 @@ function extractOfficialCalendar(html: string, context: ParserContext): Crocodil
     const dateText = stripHtml(card.match(/class="date-range-block[^"]*"[^>]*>\s*<div[^>]*>([^<]*)/i)?.[1] ?? "");
     const date = parseMonthDayText(dateText, context.now, context.timezone);
     if (!title || !venue || !date || /\b(?:canceled|cancelled|postponed|bingo loco)\b/i.test(title)) continue;
-    if (venue === "Here - After" && !isHereAfterMusicListing(title)) continue;
+    if (venue === "Here - After" && !isHereAfterReportListing(title)) continue;
 
     listings.push({
       title, venue, date, time: extractTime(dateText), url: new URL(path, context.source.url).href,
@@ -272,7 +273,7 @@ export function parseCrocodile(html: string, context: ParserContext): ParserResu
       basis: normalizeWhitespace([
         `Parsed from ${calendarName}`,
         "included The Crocodile and Madame Lou's listings",
-        "included Here-After only when title details had explicit music signals",
+        "included Here-After listings with music, comedy, or dance-class signals",
         "excluded Hotel Crocodile, Baba Yaga, already-tracked outside venues, cancelled listings, and unrelated partner venues"
       ].join("; "))
     });

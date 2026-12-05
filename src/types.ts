@@ -88,6 +88,7 @@ export type SourceRunStatus = {
 };
 
 export type ParserContext = {
+  purpose?: "booking";
   source: SourceConfig;
   now: Date;
   timezone: string;

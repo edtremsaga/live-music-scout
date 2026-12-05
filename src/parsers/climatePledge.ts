@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, getTonightKey, normalizeWhitespace } from "../dateUtils.js";
+import { getPublicShowFormat, isNonPublicShow } from "../eventFormat.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
@@ -142,11 +143,17 @@ export function extractClimatePledgeJsonLdEvents(html: string): TicketmasterJson
 }
 
 export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, context: ParserContext): LiveMusicEvent | undefined {
-  if (!isMusicEvent(event) || !isClimatePledgeEvent(event) || isAddOnOrPass(event)) {
+  const title = cleanDisplayText(event.name);
+  const description = cleanDisplayText(event.description);
+  const format = getPublicShowFormat(title, description);
+  if ((!isMusicEvent(event) && (!format || getEventTypes(event).includes("SportsEvent")))
+    || !isClimatePledgeEvent(event)
+    || isAddOnOrPass(event)
+    || isNonPublicShow(title)
+    || /cancelled|canceled|postponed/i.test(event.eventStatus ?? "")) {
     return undefined;
   }
 
-  const title = cleanDisplayText(event.name);
   const date = parseDate(event.startDate);
   const url = cleanDisplayText(event.url);
 
@@ -154,7 +161,6 @@ export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, cont
     return undefined;
   }
 
-  const description = cleanDisplayText(event.description);
   const dedupeKey = `${title}|${date}|${event.startDate ?? ""}|${url}`;
   const rawImage = Array.isArray(event.image) ? event.image[0] : event.image;
   const imageUrl = normalizePublicImageUrl(rawImage, context.source.url);
@@ -169,15 +175,15 @@ export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, cont
     location: CLIMATE_PLEDGE_LOCATION,
     url,
     sourceName: context.source.name,
-    genreHints: collectGenreHints(event),
+    genreHints: format ? [format] : collectGenreHints(event),
     description: description || undefined,
     imageUrl,
     imageAlt: imageUrl ? `${title} event image` : undefined,
     confidence: "High",
     basis: normalizeWhitespace([
       "Parsed from Ticketmaster public JSON-LD for Climate Pledge Arena",
-      "strictly accepted schema.org MusicEvent entries",
-      "sports, comedy/theater, add-ons, passes, suites, parking, and arena tours are excluded"
+      format ?? "schema.org MusicEvent",
+      "sports, add-ons, passes, suites, parking, and arena tours are excluded"
     ].join("; "))
   };
 }
@@ -217,7 +223,7 @@ export function parseClimatePledge(html: string, context: ParserContext): Parser
     parserConfidence: events.length > 0 ? "High" : "Low",
     statusMessage:
       events.length > 0
-        ? "parsed Climate Pledge Arena music events from Ticketmaster public JSON-LD"
-        : "Ticketmaster venue page fetched, but no current Climate Pledge Arena MusicEvent entries were recognized"
+        ? "parsed Climate Pledge Arena events from Ticketmaster public JSON-LD"
+        : "Ticketmaster venue page fetched, but no current Climate Pledge Arena listings matched the scout's formats"
   };
 }

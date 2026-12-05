@@ -82,10 +82,13 @@ test("normalizeConorByrneVenuePilotEvent maps status-derived ticket price text",
   assert.equal(descriptionOnlyEvent?.ticketPriceText, undefined);
 });
 
-test("isClearlySkippedConorByrneEvent filters obvious lesson-only listings without dropping songwriter nights", () => {
+test("isClearlySkippedConorByrneEvent keeps public dance lessons and songwriter nights, and skips private events", () => {
   assert.equal(isClearlySkippedConorByrneEvent({
     name: "Free Lindy Hop Lessons!",
     date: "2026-05-04"
+  }), false);
+  assert.equal(isClearlySkippedConorByrneEvent({
+    name: "Private Event: Lindy Hop Lessons"
   }), true);
 
   assert.equal(isClearlySkippedConorByrneEvent({

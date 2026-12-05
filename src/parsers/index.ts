@@ -16,25 +16,33 @@ import { parseHiddenHall, parseNectar } from "./nectar.js";
 import {
   parse1928Tap,
   parseAuroraBorealis,
+  parseBlackLodge,
   parseBlueMoon,
   parseCentralSaloon,
   parseClockOut,
   parseConorByrne,
   parseDarrells,
+  parseEgansBallard,
+  parseGallery1412,
   parseHaynesHall,
+  parseOwlAndThistle,
   parsePonoRanch,
+  parseRainCityWail,
   parseShanghaiRoom,
   parseSquarespaceVenue,
   parseSubstation,
   parseTheLime,
-  parseWixVenue
+  parseVeraProject,
+  parseWamuTheater,
+  parseWixVenue,
+  parseZenArtsGroup
 } from "./publicVenueCalendars.js";
 import { parseRoyalRoom } from "./royalRoom.js";
 import { parseSeaMonster } from "./seaMonster.js";
 import { parseShowboxPresents } from "./showboxPresents.js";
 import { parseSlims } from "./slims.js";
 import { parseSkylark } from "./skylark.js";
-import { parseStg } from "./stg.js";
+import { parseStgCalendar } from "./stg.js";
 import { parseSunset } from "./sunset.js";
 import { parseTractorCalendar } from "./tractor.js";
 import { parseTripleDoor } from "./tripleDoor.js";
@@ -44,17 +52,24 @@ export const parsers: Record<string, SourceParser> = {
   bakesPlace: parseBakesPlace,
   tap1928: parse1928Tap,
   auroraBorealis: parseAuroraBorealis,
+  blackLodge: parseBlackLodge,
   blueMoon: parseBlueMoon,
   centralSaloon: parseCentralSaloon,
   clockOut: parseClockOut,
   darrells: parseDarrells,
+  egansBallard: parseEgansBallard,
+  gallery1412: parseGallery1412,
   haynesHall: parseHaynesHall,
   julesMaes: parseJulesMaes,
+  owlAndThistle: parseOwlAndThistle,
   ponoRanch: parsePonoRanch,
+  rainCityWail: parseRainCityWail,
   shanghaiRoom: parseShanghaiRoom,
   squarespaceVenue: parseSquarespaceVenue,
   substation: parseSubstation,
   theLime: parseTheLime,
+  veraProject: parseVeraProject,
+  wamuTheater: parseWamuTheater,
   wixVenue: parseWixVenue,
   chateauSteMichelle: parseChateauSteMichelle,
   chopSuey: parseChopSuey,
@@ -79,6 +94,7 @@ export const parsers: Record<string, SourceParser> = {
   easyStreet: parseEasyStreet,
   elCorazon: parseElCorazon,
   slims: parseSlims,
-  stg: parseStg,
-  zooTunes: parseZooTunes
+  stg: parseStgCalendar,
+  zooTunes: parseZooTunes,
+  zenArtsGroup: parseZenArtsGroup
 };

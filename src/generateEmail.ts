@@ -1,4 +1,5 @@
 import { cleanDisplayText, formatDateKeyShort, formatDateKeyWeekday, formatDateRangeLong, formatTonightLong, getTimeOfDayNote } from "./dateUtils.js";
+import { getPublicShowFormat } from "./eventFormat.js";
 import { getEventStatusIssueReason, hasEventStatusIssue } from "./eventStatus.js";
 import type { RankedEvent } from "./types.js";
 
@@ -708,6 +709,8 @@ function getEvaluatedNote(event: RankedEvent): string | undefined {
   if (status) return status;
 
   const title = `${event.title} ${event.artist ?? ""}`;
+  const format = getPublicShowFormat(title);
+  if (format === "Dance class" || event.genreHints.includes("Dance class")) return "Dance class";
   if (/\bopen[ -]mic\b/i.test(title)) return "Open mic";
   if (/\bopen[ -]jam\b/i.test(title)) return "Open jam";
   if (isRecurringJamNight(event)) return "Recurring jam night";

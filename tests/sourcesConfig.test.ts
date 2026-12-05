@@ -158,7 +158,7 @@ test("The Crocodile is configured as a live parsed Belltown venue source", () =>
   assert.equal(crocodile.areaTags?.includes("Belltown"), true);
   assert.match(crocodile.notes ?? "", /official public calendar/i);
   assert.match(crocodile.notes ?? "", /Madame Lou's/i);
-  assert.match(crocodile.notes ?? "", /Here-After only with explicit music signals/i);
+  assert.match(crocodile.notes ?? "", /Here-After listings with music, comedy, or dance-class signals/i);
 });
 
 test("Nectar Lounge, Hidden Hall, and Skylark Cafe are configured as live parsed venue sources", () => {
@@ -308,4 +308,28 @@ test("Marymoor Park Concerts is configured as a live seasonal outdoor source", (
 
 test("ZooTunes is excluded from the configured scout sources", () => {
   assert.equal(loadSources().some((source) => source.parser === "zooTunes"), false);
+});
+
+test("EverOut venue additions use verified calendars or an explicit TODO", () => {
+  const sources = loadSources();
+  const expected = {
+    "Black Lodge": "blackLodge",
+    "The Vera Project": "veraProject",
+    "The Couth Buzzard": "configuredTodo",
+    "Gallery 1412": "gallery1412",
+    "Zen Arts Group": "zenArtsGroup",
+    "WAMU Theater": "wamuTheater"
+  };
+  for (const [name, parser] of Object.entries(expected)) {
+    const source = sources.find((item) => item.name === name);
+    assert.equal(source?.parser, parser);
+    assert.equal(source.parserStatus, parser === "configuredTodo" ? "todo" : "live");
+  }
+});
+
+test("the additional Seattle venues are enabled and Vera Project remains a single source", () => {
+  const sources = loadSources();
+  for (const name of ["Belltown Yacht Club", "Baba Yaga", "Egan's Ballard Jam House", "Fremont Abbey Arts Center", "Owl ’N Thistle", "The Vera Project"]) {
+    assert.deepEqual(sources.filter((source) => source.name === name).map((source) => source.parserStatus), ["live"]);
+  }
 });

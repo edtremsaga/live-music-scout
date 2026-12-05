@@ -107,9 +107,10 @@ test("parseCrocodile normalizes included TicketWeb rows into scout events", () =
   assert.match(result.statusMessage, /explicit venue filtering/);
 });
 
-test("The official Crocodile calendar keeps venue dates and excludes partner rooms and bingo", () => {
+test("The official Crocodile calendar keeps public Here-After comedy and excludes partner rooms and bingo", () => {
   const html = [
     ["/shows/club-night", "Club Night", "The Crocodile"],
+    ["/shows/stand-up", "Here-After Stand-up Showcase", "Here - After"],
     ["/shows/outside", "Outside show", "Sunset Tavern"],
     ["/shows/bingo", "Bingo Loco", "The Crocodile"]
   ].map(([path, title, venue]) => `
@@ -122,6 +123,7 @@ test("The official Crocodile calendar keeps venue dates and excludes partner roo
     source: { ...CONTEXT.source, url: "https://calendar.thecrocodile.com/" }
   });
   assert.deepEqual(result.events.map((event) => [event.venue, event.date, event.time, event.url]), [
-    ["The Crocodile", "2026-12-04", "10:00 PM", "https://calendar.thecrocodile.com/shows/club-night"]
+    ["The Crocodile", "2026-12-04", "10:00 PM", "https://calendar.thecrocodile.com/shows/club-night"],
+    ["Here - After", "2026-12-04", "10:00 PM", "https://calendar.thecrocodile.com/shows/stand-up"]
   ]);
 });

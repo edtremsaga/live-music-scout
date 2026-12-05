@@ -1,12 +1,51 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { classifyEvents } from "../src/classifyEvents.js";
+import { generateEmailHtml, generateEmailPreview, generateWeeklyEmailHtml, selectEmailSections } from "../src/generateEmail.js";
 import { parsers } from "../src/parsers/index.js";
+import { rankEvents } from "../src/rankEvents.js";
 import type { ParserContext } from "../src/types.js";
 
 function context(parser: string, name = "Test Venue", url = "https://example.com/calendar"): ParserContext {
   return { now: new Date("2026-12-03T18:00:00Z"), timezone: "America/Los_Angeles", source: { name, url, parser } };
 }
+
+test("public comedy and dance classes reach the evaluated section of daily and full weekly emails", async () => {
+  const descriptions = [
+    ["Friday Laughs", "A stand-up show with local performers"],
+    ["Salsa Lessons", "Beginner instruction with a live band"],
+    ["Private Event: Comedy Night", ""],
+    ["Canceled Dance Class", ""],
+    ["Photography Workshop", ""],
+    ["Trivia Night", ""]
+  ];
+  const listings = descriptions.map(([name, description]) => ({
+    "@type": "Event", name, description, startDate: "2026-12-04T19:00:00-08:00"
+  }));
+  const html = `<script type="application/ld+json">${JSON.stringify(listings)}</script>`;
+  const { events } = await parsers.auroraBorealis(html, context("auroraBorealis", "Aurora Borealis"));
+  const ranked = rankEvents(classifyEvents(events), {
+    homeBase: "Seattle", targetAreas: [], preferredGenres: ["salsa"], avoidGenres: [],
+    venuePreferences: ["Aurora Borealis"], avoidSignals: []
+  }, new Set());
+  const sections = selectEmailSections(ranked);
+
+  assert.equal(sections.highlights.length, 0);
+  assert.equal(sections.alsoWorthChecking.length, 0);
+  assert.deepEqual(sections.remaining.map((event) => event.title).sort(), ["Friday Laughs", "Salsa Lessons"]);
+  const reportDate = new Date("2026-12-04T12:00:00-08:00");
+  const preview = generateEmailPreview(reportDate, ranked);
+  assert.match(preview, /Friday Laughs.* — Comedy /);
+  assert.match(preview, /Salsa Lessons.* — Dance class /);
+  for (const report of [
+    generateEmailHtml(reportDate, ranked),
+    generateWeeklyEmailHtml(reportDate, ranked, "2026-12-04", "2026-12-11", { includeEvaluatedShows: true })
+  ]) {
+    assert.match(report, /<strong>Friday Laughs<\/strong>.* — Comedy /);
+    assert.match(report, /<strong>Salsa Lessons<\/strong>.* — Dance class /);
+  }
+});
 
 test("Blue Moon reads the band bill and time from Rain City Wail and skips canceled shows and DJ nights", async () => {
   const show = {
@@ -48,7 +87,100 @@ test("The Lime uses the Pacific date and start time from its music calendar", as
   ]);
 });
 
+test("Central Saloon uses the matching event description to correct a bad calendar time", async () => {
+  const url = "https://centralsaloon.com/events/23rd-annual-aspj-2/";
+  const html = `
+    <script type="application/ld+json">${JSON.stringify({
+      url, startDate: "2026-12-05", description: "Holiday rock benefit. 7pm Doors 8pm Show // $25 // 21+"
+    })}</script>
+    <article class="mec-event-article mec-toggle-202612-526">
+      <h3 class="mec-event-title"><a href="${url}">23rd Annual ASPJ – NIGHT 2</a></h3>
+      <span class="mec-start-date-label">05 Dec</span><span class="mec-start-time">7:00 am</span>
+    </article>
+    <article class="mec-event-article mec-toggle-202612-526">
+      <h3 class="mec-event-title"><a href="${url}">23rd Annual ASPJ – NIGHT 2</a></h3>
+      <span class="mec-start-date-label">06 Dec</span><span class="mec-start-time">6:00 pm</span>
+    </article>`;
+  const { events } = await parsers.centralSaloon(html, context("centralSaloon", "The Central Saloon", "https://centralsaloon.com/events/"));
+  assert.deepEqual(events.map(({ date, time }) => [date, time]), [
+    ["2026-12-05", "8:00 PM (7:00 PM doors)"],
+    ["2026-12-06", "6:00 PM"]
+  ]);
+});
+
+test("Vera Project uses its own Rain City Wail listings", async () => {
+  const html = `<script type="application/ld+json">{"name":"The Vera Project","event":[{
+    "@type":"MusicEvent","name":"Apes of the State","startDate":"2026-12-04",
+    "description":"Apes of the State · at The Vera Project · 2026-12-04 · 7pm."
+  }]}</script>`;
+  const { events } = await parsers.veraProject(html, context("veraProject", "The Vera Project"));
+  assert.deepEqual(events.map(({ title, venue, time }) => [title, venue, time]), [
+    ["Apes of the State", "The Vera Project", "7:00 PM"]
+  ]);
+});
+
+test("Zen Arts Group reads the music start time from its event detail", async (t) => {
+  const request = t.mock.method(globalThis, "fetch", async () =>
+    new Response("<p>Doors Open: 7:00 PM | Music Starts: 7:30 PM</p>"));
+  const html = `<h2>Finn &amp; Heyona - Dec 4, 2026</h2><h3>folk</h3><a href="/finnheyona">event details</a>`;
+  const { events } = await parsers.zenArtsGroup(html, context("zenArtsGroup", "Zen Arts Group"));
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(events.map(({ title, date, time }) => [title, date, time]), [
+    ["Finn & Heyona", "2026-12-04", "7:30 PM"]
+  ]);
+});
+
+test("Rain City Wail keeps the configured room and excludes sound baths", async () => {
+  const bill = { "@type": "MusicEvent", name: "Scott Yoder, Good Job, Enfield", startDate: "2026-12-05",
+    description: "Scott Yoder · at Belltown Yacht Club · 2026-12-05 · 9pm." };
+  const rooms = [
+    { name: "Another Venue", event: [bill] },
+    { name: "Belltown Yacht Club", event: [bill, { ...bill, name: "Sound Bath" }] }
+  ];
+  const html = rooms.map((room) => `<script type="application/ld+json">${JSON.stringify(room)}</script>`).join("");
+  const { events } = await parsers.rainCityWail(html, context("rainCityWail", "Belltown Yacht Club"));
+  assert.deepEqual(events.map(({ title, venue, time }) => [title, venue, time]), [
+    [bill.name, "Belltown Yacht Club", "9:00 PM"]
+  ]);
+});
+
+test("Egan’s preserves separately timed sets and cover charges", async () => {
+  const html = `<dl><dt>Fri Dec 11</dt>
+    <dd>7pm - First Set
+    ($20 cover)</dd>
+    <dd>9:30pm - Second Set
+    (No cover)</dd></dl>`;
+  const { events } = await parsers.egansBallard(html, context("egansBallard", "Egan's Ballard Jam House"));
+  assert.deepEqual(events.map(({ title, date, time, ticketPriceText }) => [title, date, time, ticketPriceText]), [
+    ["First Set", "2026-12-11", "7:00 PM", "$20 cover"], ["Second Set", "2026-12-11", "9:30 PM", "Free"]
+  ]);
+});
+
 const fixtures = [
+  {
+    parser: "owlAndThistle", title: "Patrick Rifflin", date: "2026-12-06", time: "9:00 PM",
+    html: `BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261207T050000Z\nSUMMARY:Patrick Rifflin at Owl & Thistle\nEND:VEVENT\nEND:VCALENDAR`
+  },
+  {
+    parser: "blackLodge", title: "Fashion Change, Brainwash Victims + more", date: "2026-12-04", time: "7:00 PM",
+    html: `<article class="bill-entry"><time class="bill-start" dateTime="2026-12-05T03:00:00.000Z">7:00 PM</time>
+      <h4><a href="/event/black-lodge-bill">Fashion Change, Brainwash Victims + more</a></h4></article>`
+  },
+  {
+    parser: "gallery1412", title: "Thatching / Soft Palate", date: "2026-12-04", time: "7:30 PM",
+    html: `<div id="post-1963"><h2 class="entry-title">
+      <a href="https://gallery1412dotorg.wordpress.com/2026/10/27/thatching/">December 4th &#8211; Thatching / Soft Palate</a>
+      </h2><div class="entry entry-content"><p>Doors at 7 pm, music at 7:30 pm.</p></div><div class="entry-links"></div></div>`
+  },
+  {
+    parser: "wamuTheater", title: "Tape B", date: "2026-12-04", time: "7:00 PM",
+    html: `<div class="dbc-home-feat-item w-dyn-item"><a href="/events/tape-b"></a>
+      <h2 class="card-feature-headline">Tape B</h2><div class="feature-card-time">7:00 PM</div>
+      <div fs-cmssort-field="date, year">2026-12-04</div><div fs-cmsfilter-field="category">Music</div></div>
+      <div class="dbc-home-feat-item w-dyn-item"><a href="/events/other"></a>
+      <h2 class="card-feature-headline">Sports Exhibition</h2>
+      <div fs-cmssort-field="date, year">2026-12-04</div><div fs-cmsfilter-field="category">Sports</div></div>`
+  },
   {
     parser: "tap1928", title: "GenFM", date: "2026-12-04", time: "8:00 PM",
     html: `<article class="event-agenda-row event-agenda-with-poster">

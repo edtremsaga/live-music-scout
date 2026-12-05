@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { getTonightKey, normalizeWhitespace, stripHtml } from "../dateUtils.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
+import { isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const BAKES_PLACE_LOCATION = "155 108th Avenue Northeast Ste. 110, Bellevue, WA 98004";
@@ -104,11 +105,11 @@ function isClearlySkippedBakesPlaceEvent(title: string, description?: string): b
   const blob = `${title} ${description ?? ""}`.toLowerCase();
 
   return (
-    blob.includes("private event")
+    isNonPublicShow(title)
+    || blob.includes("private event")
     || blob.includes("private party")
     || blob.includes("brunch") && !blob.includes("live music")
     || blob.includes("trivia")
-    || blob.includes("comedy")
     || blob.includes("dj")
   );
 }

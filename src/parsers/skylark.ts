@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { extractTime, getTonightKey, normalizeWhitespace, stripHtml } from "../dateUtils.js";
+import { isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const SKYLARK_BASE_URL = "https://www.skylarkcafe.com";
@@ -75,11 +76,11 @@ function isClearlySkippedSkylarkEvent(title: string, description?: string): bool
   const blob = `${title} ${description ?? ""}`.toLowerCase();
 
   return (
-    blob.includes("trivia")
+    isNonPublicShow(title)
+    || blob.includes("trivia")
     || blob.includes("bingo")
     || blob.includes("drag")
     || blob.includes("burlesque")
-    || blob.includes("comedy")
     || blob.includes("open mic")
     || blob.includes("pun slam")
     || blob.includes("karaoke")

@@ -30,7 +30,8 @@ export async function parseTractorCalendar(html: string, context: ParserContext)
     const dateRows = Array.from(card.matchAll(/<p\b[^>]*class=["'][^"']*\bpublic-listing-date\b[^"']*["'][^>]*>([\s\S]*?)<\/p>/gi), ([, text]) => stripHtml(text));
     const [dateText, timeText] = dateRows;
     const date = parseMonthDayText(dateText ?? "", context.now, context.timezone);
-    if (!anchor || !title || !date || date < today || /\b(?:canceled|cancelled|postponed|watch party|trivia|private event)\b/i.test(title)) continue;
+    if (!anchor || !title || !date || date < today || /\b(?:canceled|cancelled|postponed)\b/i.test(title)) continue;
+    if (context.purpose !== "booking" && /\b(?:watch party|trivia|private event)\b/i.test(title)) continue;
 
     const showTime = timeText?.match(/\bShow:\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\b/i)?.[1];
     const doorTime = timeText?.match(/\bDoors:\s*(\d{1,2}(?::\d{2})?\s*[AP]M)\b/i)?.[1];

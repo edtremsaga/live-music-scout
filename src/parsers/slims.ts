@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, getDateKeyWithOffset, getTonightKey, normalizeWhitespace, stripHtml } from "../dateUtils.js";
+import { getPublicShowFormat, isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const SLIMS_LOCATION = "5606 1st Ave S, Seattle, WA 98108";
@@ -226,12 +227,12 @@ export function isClearlySkippedSlimsEvent(event: VenuePilotEvent): boolean {
     "private event",
     "closed for",
     "trivia",
-    "watch party",
-    "workshop",
-    "class"
+    "watch party"
   ];
 
-  return nonMusicSignals.some((signal) => blob.includes(signal));
+  const format = getPublicShowFormat(event.name ?? "");
+  return isNonPublicShow(event.name ?? "") || nonMusicSignals.some((signal) => blob.includes(signal))
+    || (!format && (/\bclass(?:es)?\b/i.test(event.name ?? "") || blob.includes("workshop")));
 }
 
 function buildVenuePilotEventsQuery(): string {
@@ -341,7 +342,7 @@ export async function parseSlims(html: string, context: ParserContext): Promise<
   const seenIds = new Set<string>();
 
   for (const venuePilotEvent of venuePilotEvents) {
-    if (isClearlySkippedSlimsEvent(venuePilotEvent)) {
+    if (context.purpose !== "booking" && isClearlySkippedSlimsEvent(venuePilotEvent)) {
       continue;
     }
 

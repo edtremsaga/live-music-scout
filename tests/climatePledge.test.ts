@@ -99,7 +99,7 @@ test("extractClimatePledgeJsonLdEvents reads Ticketmaster JSON-LD arrays", () =>
   assert.equal(events[0]["@type"], "MusicEvent");
 });
 
-test("normalizeClimatePledgeEvent accepts only Climate Pledge MusicEvent entries", () => {
+test("normalizeClimatePledgeEvent accepts Climate Pledge concerts and public comedy", () => {
   const events = extractClimatePledgeJsonLdEvents(SAMPLE_HTML);
   const normalized = events
     .map((event) => normalizeClimatePledgeEvent(event, CONTEXT))
@@ -107,6 +107,7 @@ test("normalizeClimatePledgeEvent accepts only Climate Pledge MusicEvent entries
 
   assert.deepEqual(normalized.map((event) => event.title), [
     "Florence + The Machine",
+    "Zakir Khan",
     "Passion Pit"
   ]);
   const first = normalized[0];
@@ -122,18 +123,20 @@ test("normalizeClimatePledgeEvent accepts only Climate Pledge MusicEvent entries
   assert.equal(first.confidence, "High");
   assert.equal(first.genreHints.includes("large arena concert"), true);
   assert.equal(first.genreHints.includes("Ticketmaster MusicEvent"), true);
-  assert.match(first.basis, /sports, comedy\/theater, add-ons, passes, suites, parking, and arena tours are excluded/);
+  assert.match(first.basis, /sports, add-ons, passes, suites, parking, and arena tours are excluded/);
 });
 
-test("parseClimatePledge filters sports, theater, add-ons, and non-Climate Pledge rows", () => {
+test("parseClimatePledge keeps public comedy and filters sports, add-ons, and non-Climate Pledge rows", () => {
   const result = parseClimatePledge(SAMPLE_HTML, CONTEXT);
 
-  assert.equal(result.events.length, 2);
-  assert.equal(result.candidateCount, 2);
+  assert.equal(result.events.length, 3);
+  assert.equal(result.candidateCount, 3);
   assert.equal(result.parserConfidence, "High");
   assert.deepEqual(result.events.map((event) => event.title), [
     "Florence + The Machine",
+    "Zakir Khan",
     "Passion Pit"
   ]);
-  assert.match(result.statusMessage, /parsed Climate Pledge Arena music events from Ticketmaster public JSON-LD/);
+  assert.deepEqual(result.events[1].genreHints, ["Comedy"]);
+  assert.match(result.statusMessage, /parsed Climate Pledge Arena events from Ticketmaster public JSON-LD/);
 });

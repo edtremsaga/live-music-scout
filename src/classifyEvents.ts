@@ -1,3 +1,4 @@
+import { getPublicShowFormat } from "./eventFormat.js";
 import type { ClassifiedEvent, EventClassification, LiveMusicEvent } from "./types.js";
 
 const STRONG_MUSIC_TERMS = [
@@ -205,7 +206,11 @@ export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
   const ambiguousListingMatches = countMatches(titleLower, AMBIGUOUS_LISTING_TERMS);
   const looksLikeSpecificRoyalRoomMusic = (event.venue === "The Royal Room" || event.sourceName === "The Royal Room")
     && looksLikeSpecificRoyalRoomMusicTitle(title);
-  const eventType = classifyEventType(eventText, hasTalkFormat);
+  const format = getPublicShowFormat(`${event.title} ${event.artist ?? ""}`, event.description)
+    ?? event.genreHints.find((hint) => hint === "Dance class" || hint === "Comedy");
+  const eventType = format === "Dance class" ? "dance"
+    : format === "Comedy" ? "comedy"
+    : classifyEventType(eventText, hasTalkFormat);
 
   let musicScore = 0;
   const reasons: string[] = [];
@@ -258,7 +263,7 @@ export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
 
   if (event.sourceName === "Climate Pledge Arena" || event.venue === "Climate Pledge Arena") {
     musicScore += 2;
-    reasons.push("Climate Pledge parser is restricted to Ticketmaster MusicEvent entries");
+    reasons.push("Climate Pledge uses structured Ticketmaster listings");
   }
 
   if (event.sourceName === "KEXP Events") {
@@ -273,7 +278,7 @@ export function classifyEvent(event: LiveMusicEvent): ClassifiedEvent {
 
   if (event.venue === "Here - After") {
     musicScore += 1;
-    reasons.push("Here-After is included only when the listing has explicit music signals");
+    reasons.push("Here-After is included when the listing has an identifiable format");
   }
 
   if (event.venue === "Nectar Lounge" || event.sourceName === "Nectar Lounge") {

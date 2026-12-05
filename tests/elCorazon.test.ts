@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { extractElCorazonListings, parseElCorazon } from "../src/parsers/elCorazon.js";
+import { extractElCorazonListings, loadElCorazonCalendar, parseElCorazon } from "../src/parsers/elCorazon.js";
 import type { ParserContext, SourceConfig } from "../src/types.js";
 
 const SOURCE: SourceConfig = {
@@ -89,4 +89,43 @@ test("parseElCorazon normalizes public event cards into scout events", () => {
   assert.equal(result.events[0].genreHints.includes("concert"), true);
   assert.equal(result.events[0].genreHints.includes("club venue"), true);
   assert.match(result.statusMessage, /public Webflow event cards/);
+});
+
+const FULL_CALENDAR = [
+  ["The Funhouse", "Karaoke", "June 11, 2027", "/shows/karaoke"],
+  ["Mammoth NW Presents - El Corazón", "Headliner", "May 22, 2027", "/shows/headliner"],
+  ["The Funhouse", "Second room act", "May 22, 2027", "/shows/second-room"],
+  ["The Funhouse", "Second room act", "May 22, 2027", "/shows/second-room"]
+].map(([venue, title, date, path]) => `
+  <div role="listitem" class="ec-col-item w-dyn-item"><div class="event-div-cal">
+    <div class="title"><div>${title}</div></div>
+    <div class="start-date"><div>${date}</div></div><div class="end-date"><div>${date}</div></div>
+    <div class="doors-cal"><div>7:00 pm</div></div><div class="show-time-cal"><div>8:00 pm</div></div>
+    <div class="venue"><div>${venue}</div></div><a href="${path}"></a>
+  </div></div>`).join("");
+
+const CALENDAR_CONTEXT = {
+  ...CONTEXT,
+  source: { ...SOURCE, url: "https://www.elcorazonseattle.com/calendar" }
+};
+
+test("full El Corazón calendar separates the rooms, retains karaoke, and deduplicates listings", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(FULL_CALENDAR));
+  const { listings, coverage } = await loadElCorazonCalendar(CALENDAR_CONTEXT);
+  assert.equal(coverage, "calendar");
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(listings.map(({ title, venue, date, time }) => [title, venue, date, time]), [
+    ["Karaoke", "The Funhouse", "2027-06-11", "8:00 PM"],
+    ["Headliner", "El Corazón", "2027-05-22", "8:00 PM"],
+    ["Second room act", "The Funhouse", "2027-05-22", "8:00 PM"]
+  ]);
+});
+
+test("El Corazón marks coverage as homepage-only when the calendar layout is unavailable", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url: string) =>
+    new Response(url.endsWith("/calendar") ? "<html></html>" : SAMPLE_HTML));
+  const { listings, coverage } = await loadElCorazonCalendar(CALENDAR_CONTEXT);
+  assert.equal(coverage, "homepage");
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.ok(listings.some((listing) => listing.venue === "The Funhouse"));
 });

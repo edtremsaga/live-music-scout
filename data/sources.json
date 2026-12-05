@@ -97,7 +97,7 @@
     "sourceType": "venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser reads The Crocodile's official public calendar and includes The Crocodile and Madame Lou's, includes Here-After only with explicit music signals, and excludes outside venues and cancelled listings"
+    "notes": "Live parser reads The Crocodile's official public calendar, includes The Crocodile and Madame Lou's, and includes Here-After listings with music, comedy, or dance-class signals"
   },
   {
     "name": "The Royal Room",
@@ -176,14 +176,15 @@
   },
   {
     "name": "El Corazon",
-    "url": "https://elcorazonseattle.com/",
+    "url": "https://www.elcorazonseattle.com/calendar",
     "parser": "elCorazon",
     "location": "Seattle, WA",
     "areaTags": ["Seattle", "Eastlake"],
     "sourceType": "venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser uses public Webflow event cards on the El Corazon / Funhouse homepage"
+    "coveredVenues": ["El Corazón", "The Funhouse"],
+    "notes": "Live parser uses public Webflow event cards from the official calendar for both rooms, with a homepage fallback"
   },
   {
     "name": "Slim's Last Chance",
@@ -394,7 +395,7 @@
     "sourceType": "large_venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser reads Ticketmaster public JSON-LD from Climate Pledge Arena's official ticketing venue page and accepts only schema.org MusicEvent entries"
+    "notes": "Live parser reads Ticketmaster public JSON-LD for Climate Pledge Arena and accepts MusicEvent entries, public comedy shows, and dance classes"
   },
   {
     "name": "Nectar Lounge",
@@ -462,5 +463,126 @@
     ],
     "parserStatus": "live",
     "notes": "Promoter source covering multiple venues; keep event handling music-focused because STG also lists theater, comedy, film, family, and speaker events"
+  },
+  {
+    "name": "Black Lodge",
+    "url": "https://indiedatebook.com/seattle/venue/the-black-lodge-11zttrp",
+    "parser": "blackLodge",
+    "location": "429 Eastlake Ave E, Seattle, WA 98109",
+    "areaTags": ["Seattle", "Eastlake"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads dated music bills from Indie DateBook's Black Lodge calendar and uses the event source link when present."
+  },
+  {
+    "name": "The Vera Project",
+    "url": "https://www.raincitywail.com/venue/the-vera-project",
+    "parser": "veraProject",
+    "location": "305 Harrison St, Seattle, WA 98109",
+    "areaTags": ["Seattle", "Seattle Center"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads Rain City Wail's venue calendar for The Vera Project's Seattle Center room."
+  },
+  {
+    "name": "The Couth Buzzard",
+    "url": "https://www.couthbuzzard.com/event-calendar",
+    "parser": "configuredTodo",
+    "location": "8310 Greenwood Ave N, Seattle, WA 98103",
+    "areaTags": ["Seattle", "Greenwood"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "todo",
+    "notes": "parser TODO: The shop uses a Styled Calendar embed that provides no dated events in its public static page; no reliable public feed verified."
+  },
+  {
+    "name": "Gallery 1412",
+    "url": "https://gallery1412dotorg.wordpress.com/",
+    "parser": "gallery1412",
+    "location": "1412 18th Ave, Seattle, WA 98122",
+    "areaTags": ["Seattle", "Central District"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads dated show announcements on the gallery's public event site."
+  },
+  {
+    "name": "Zen Arts Group",
+    "url": "https://www.zagseattle.org/upcoming-events",
+    "parser": "zenArtsGroup",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "Lake City"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads the official season calendar and uses the published music start time on near-term detail pages."
+  },
+  {
+    "name": "WAMU Theater",
+    "url": "https://www.wamutheater.com/event-calendar",
+    "parser": "wamuTheater",
+    "location": "Seattle, WA",
+    "areaTags": ["Seattle", "SoDo"],
+    "sourceType": "large_venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads Music listings from the official calendar's public event cards."
+  },
+  {
+    "name": "Belltown Yacht Club",
+    "url": "https://www.raincitywail.com/venue/belltown-yacht-club",
+    "parser": "rainCityWail",
+    "location": "2320 1st Ave, Seattle, WA 98121",
+    "areaTags": ["Seattle", "Belltown"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads dated shows from Rain City Wail's Belltown Yacht Club calendar."
+  },
+  {
+    "name": "Baba Yaga",
+    "url": "https://www.raincitywail.com/venue/baba-yaga",
+    "parser": "rainCityWail",
+    "location": "124 S Washington St, Seattle, WA 98104",
+    "areaTags": ["Seattle", "Pioneer Square"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads dated shows from Rain City Wail's Baba Yaga calendar."
+  },
+  {
+    "name": "Egan's Ballard Jam House",
+    "url": "https://www.ballardjamhouse.com/schedule.html",
+    "parser": "egansBallard",
+    "location": "1707 NW Market St, Seattle, WA 98107",
+    "areaTags": ["Seattle", "Ballard"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads the official performance schedule, including separately timed sets and published cover charges."
+  },
+  {
+    "name": "Fremont Abbey Arts Center",
+    "url": "https://www.raincitywail.com/venue/fremont-abbey",
+    "parser": "rainCityWail",
+    "location": "4272 Fremont Ave N, Seattle, WA 98103",
+    "areaTags": ["Seattle", "Fremont"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads Rain City Wail's venue calendar for Fremont Abbey Arts Center."
+  },
+  {
+    "name": "Owl ’N Thistle",
+    "url": "https://seattlelivetonight.com/cal/venue/owl-and-thistle.ics",
+    "parser": "owlAndThistle",
+    "location": "808 Post Ave, Seattle, WA 98104",
+    "areaTags": ["Seattle", "Downtown"],
+    "sourceType": "venue",
+    "musicOnly": true,
+    "parserStatus": "live",
+    "notes": "Reads the SeattleLiveTonight iCalendar feed for the pub's recurring and one-off music listings."
   }
 ]

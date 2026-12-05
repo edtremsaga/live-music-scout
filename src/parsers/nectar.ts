@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { extractTime, getTonightKey, normalizeWhitespace, stripHtml } from "../dateUtils.js";
+import { getPublicShowFormat, isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const NECTAR_LOCATION = "412 N 36th St, Seattle, WA 98103";
@@ -76,12 +77,10 @@ function isClearlySkippedEvent(title: string, supportingArtists?: string, presen
   const blob = `${title} ${supportingArtists ?? ""} ${presenter ?? ""}`.toLowerCase();
 
   return (
-    blob.includes("private event")
+    isNonPublicShow(title)
+    || blob.includes("private event")
     || blob.includes("private party")
     || blob.includes("trivia")
-    || blob.includes("comedy")
-    || blob.includes("comedian")
-    || blob.includes("stand up")
     || blob.includes("burlesque")
     || blob.includes("nerdlesque")
     || blob.includes("drag")
@@ -91,7 +90,7 @@ function isClearlySkippedEvent(title: string, supportingArtists?: string, presen
     || blob.includes("screening")
     || blob.includes("film")
     || blob.includes("movie")
-    || blob.includes("workshop")
+    || (blob.includes("workshop") && !getPublicShowFormat(title))
   );
 }
 

@@ -159,3 +159,25 @@ Important:
 - `SMTP_PASS` must be a Google App Password, not your normal Gmail password
 - Keep secrets in `.env.local`
 - Never commit `.env.local`, `.env`, or any real credentials
+
+### DRVR.8 booking search
+
+```bash
+npm run booking:scout -- --days wed,fri --weeks 12 --exclude 2027-01-15
+npm run booking:scout:email -- --days wed,fri --weeks 12 --exclude 2027-01-15
+npm run booking:scout -- --output ~/Desktop/drvr8-booking-leads.txt
+npm run booking:scout -- --start 2027-01-01 --end 2027-01-31 --venue "Central Saloon"
+```
+
+The command uses the booking shortlist in `data/booking-venues.json`. By default it
+checks Wednesdays and Fridays over the next 90 days in Seattle time. Repeat
+`--venue` to check multiple rooms. Run with `--help` to see all options.
+
+A lead is a date with no show listed and enough nearby calendar activity to make
+an inquiry worthwhile. The venue can confirm availability. The output shows the
+calendar's latest listing and how many selected dates are unverified. Sources
+that only supply music listings, or that cannot be read reliably, do not generate
+leads. Terminal output is the default. Use `--output PATH` to save a text copy
+at a new path, or `--email` to send the report to the configured Live Music
+Scout recipient. You can combine the options. `booking:scout:email` is a
+shortcut for `booking:scout -- --email`.

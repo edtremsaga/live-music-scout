@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, getDateKeyWithOffset, getTonightKey, normalizeWhitespace, stripHtml } from "../dateUtils.js";
+import { getPublicShowFormat, isNonPublicShow } from "../eventFormat.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const CONOR_BYRNE_LOCATION = "5140 Ballard Ave NW, Seattle, WA 98107";
@@ -115,18 +116,15 @@ function collectGenreHints(event: VenuePilotEvent): string[] {
 export function isClearlySkippedConorByrneEvent(event: VenuePilotEvent): boolean {
   const blob = `${event.name ?? ""} ${event.support ?? ""} ${event.description ?? ""}`.toLowerCase();
   const nonMusicSignals = [
-    "free lindy hop lessons",
-    "lindy hop lessons",
-    "dance lessons",
     "private event",
     "closed for",
     "trivia",
-    "watch party",
-    "workshop",
-    "class"
+    "watch party"
   ];
 
-  return nonMusicSignals.some((signal) => blob.includes(signal));
+  const format = getPublicShowFormat(event.name ?? "");
+  return isNonPublicShow(event.name ?? "") || nonMusicSignals.some((signal) => blob.includes(signal))
+    || (!format && /\b(?:lindy hop lessons|dance lessons|workshop|class(?:es)?)\b/i.test(blob));
 }
 
 function buildVenuePilotEventsQuery(): string {
@@ -233,7 +231,7 @@ export async function parseJulesMaes(html: string, context: ParserContext): Prom
   for (const listing of listings) {
     if (
       isClearlySkippedConorByrneEvent(listing)
-      || /\b(?:comedy|drag|karaoke|open mic|cancelled|canceled)\b/i.test(`${listing.name ?? ""} ${listing.status ?? ""}`)
+      || /\b(?:drag|karaoke|open mic|cancelled|canceled)\b/i.test(`${listing.name ?? ""} ${listing.status ?? ""}`)
     ) continue;
     const event = normalizeConorByrneVenuePilotEvent(listing, context);
     if (!event) continue;
@@ -249,6 +247,6 @@ export async function parseJulesMaes(html: string, context: ParserContext): Prom
     events: [...events.values()],
     candidateCount: listings.length,
     parserConfidence: events.size ? "High" : "Low",
-    statusMessage: `Read the Jules Maes public VenuePilot widget and kept ${events.size} music listings`
+    statusMessage: `Read the Jules Maes public VenuePilot widget and kept ${events.size} upcoming listings`
   };
 }

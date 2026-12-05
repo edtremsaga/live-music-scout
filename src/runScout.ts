@@ -5,6 +5,7 @@ import { SCOUT_EMAIL_SUBJECT, SCOUT_WEEK_EMAIL_SUBJECT } from "./emailConfig.js"
 import { fetchPage } from "./fetchPage.js";
 import { generateEmailHtml, generateEmailPreview, generateWeeklyEmailHtml, generateWeeklyEmailPreview } from "./generateEmail.js";
 import { parsers } from "./parsers/index.js";
+import { runElCorazonCalendar } from "./parsers/elCorazon.js";
 import { rankEvents } from "./rankEvents.js";
 import { readSeenEventsStore, writeSeenEventsStore } from "./storage.js";
 import type { LiveMusicEvent, RankedEvent, ReportKind, SourceConfig, SourceRunStatus } from "./types.js";
@@ -67,10 +68,10 @@ export async function runScout(options: RunScoutOptions = {}): Promise<ScoutRunR
     }
 
     try {
-      const html = source.parser === "configuredTodo"
-        ? ""
-        : await fetchPage(source.url);
-      const result = await parser(html, { source, now, timezone });
+      const context = { source, now, timezone };
+      const result = source.parser === "elCorazon"
+        ? await runElCorazonCalendar(context)
+        : await parser(source.parser === "configuredTodo" ? "" : await fetchPage(source.url), context);
       const matchedEvents = result.events.filter((event) => isDateInRange(event.date, startKey, endKey));
       const classifiedMatchedEvents = classifyEvents(matchedEvents);
       const likelyMusicCount = classifiedMatchedEvents.filter((event) => event.classification.isLikelyMusic).length;
