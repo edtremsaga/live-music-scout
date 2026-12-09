@@ -263,7 +263,7 @@ export const parseSquarespaceVenue = calendarParser((html, context) =>
 
 export const parsePonoRanch: SourceParser = async (html, context) => {
   const result = await parseSquarespaceVenue(html, context);
-  const weekEnd = getDateKeyWithOffset(context.now, 7, context.timezone);
+  const weekEnd = context.detailEndKey ?? getDateKeyWithOffset(context.now, 7, context.timezone);
   for (const event of result.events) {
     if (event.time !== "11:59 PM" || event.date > weekEnd || event.url === context.source.url) continue;
     // The event detail can list a show time where the calendar displays 11:59 PM.
@@ -443,7 +443,7 @@ const parseZagCalendar = calendarParser((html, context) =>
 
 export const parseZenArtsGroup: SourceParser = async (html, context) => {
   const result = await parseZagCalendar(html, context);
-  const weekEnd = getDateKeyWithOffset(context.now, 7, context.timezone);
+  const weekEnd = context.detailEndKey ?? getDateKeyWithOffset(context.now, 7, context.timezone);
   const origin = new URL(context.source.url).origin;
   await Promise.all(result.events.filter((event) => event.date <= weekEnd && event.url !== context.source.url
     && new URL(event.url).origin === origin).map(async (event) => {

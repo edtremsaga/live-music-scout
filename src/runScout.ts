@@ -1,14 +1,13 @@
 import { classifyEvents } from "./classifyEvents.js";
+import { collectScoutListings } from "./collectScoutListings.js";
 import { loadPreferences, loadSources } from "./config.js";
-import { getDateKeyWithOffset, getPacificTimezone, isDateInRange } from "./dateUtils.js";
+import { getDailyReport } from "./dailyReportCache.js";
+import { getDateKeyWithOffset, getPacificTimezone } from "./dateUtils.js";
 import { SCOUT_EMAIL_SUBJECT, SCOUT_WEEK_EMAIL_SUBJECT } from "./emailConfig.js";
-import { fetchPage } from "./fetchPage.js";
 import { generateEmailHtml, generateEmailPreview, generateWeeklyEmailHtml, generateWeeklyEmailPreview } from "./generateEmail.js";
-import { parsers } from "./parsers/index.js";
-import { runElCorazonCalendar } from "./parsers/elCorazon.js";
 import { rankEvents } from "./rankEvents.js";
 import { readSeenEventsStore, writeSeenEventsStore } from "./storage.js";
-import type { LiveMusicEvent, RankedEvent, ReportKind, SourceConfig, SourceRunStatus } from "./types.js";
+import type { RankedEvent, ReportKind, SourceConfig, SourceRunStatus } from "./types.js";
 
 export type ScoutRunResult = {
   generatedAt: Date;
@@ -28,14 +27,34 @@ type RunScoutOptions = {
   reportKind?: ReportKind;
   includeEvaluatedShows?: boolean;
   updateSeen?: boolean;
+  fresh?: boolean;
+  now?: Date;
+  concurrency?: number;
 };
 
 export async function runScout(options: RunScoutOptions = {}): Promise<ScoutRunResult> {
-  const now = new Date();
-  const timezone = getPacificTimezone();
+  const now = options.now ?? new Date();
   const reportKind = options.reportKind ?? "tonight";
+  const generate = () => buildScoutReport(now, reportKind, options);
+  const result = reportKind === "tonight" && !options.fresh
+    ? await getDailyReport(getDateKeyWithOffset(now, 0, getPacificTimezone()), generate)
+    : await generate();
+
+  if (options.updateSeen ?? true) {
+    const seenStore = await readSeenEventsStore();
+    await writeSeenEventsStore({
+      seenEventIds: [
+        ...seenStore.seenEventIds,
+        ...result.rankedEvents.filter((event) => event.verdict !== "Skip").map((event) => event.id)
+      ]
+    });
+  }
+  return result;
+}
+
+async function buildScoutReport(now: Date, reportKind: ReportKind, options: RunScoutOptions): Promise<ScoutRunResult> {
+  const timezone = getPacificTimezone();
   const includeEvaluatedShows = options.includeEvaluatedShows ?? reportKind !== "week";
-  const updateSeen = options.updateSeen ?? true;
   const startKey = getDateKeyWithOffset(now, 0, timezone);
   const endKey = getDateKeyWithOffset(now, reportKind === "week" ? 7 : 0, timezone);
   const matchedLabel = reportKind === "week" ? "in range" : "tonight";
@@ -47,74 +66,12 @@ export async function runScout(options: RunScoutOptions = {}): Promise<ScoutRunR
     readSeenEventsStore()
   ]);
 
-  const allTonightEvents: LiveMusicEvent[] = [];
-  const statuses: SourceRunStatus[] = [];
-
-  for (const source of sources) {
-    const parser = parsers[source.parser];
-
-    if (!parser) {
-      statuses.push({
-        sourceName: source.name,
-        parserName: source.parser,
-        ok: false,
-        fetchStatus: "failed",
-        message: `No parser registered for "${source.parser}"`,
-        candidateCount: 0,
-        matchedCount: 0,
-        matchedLabel
-      });
-      continue;
-    }
-
-    try {
-      const context = { source, now, timezone };
-      const result = source.parser === "elCorazon"
-        ? await runElCorazonCalendar(context)
-        : await parser(source.parser === "configuredTodo" ? "" : await fetchPage(source.url), context);
-      const matchedEvents = result.events.filter((event) => isDateInRange(event.date, startKey, endKey));
-      const classifiedMatchedEvents = classifyEvents(matchedEvents);
-      const likelyMusicCount = classifiedMatchedEvents.filter((event) => event.classification.isLikelyMusic).length;
-      const excludedCount = classifiedMatchedEvents.filter(
-        (event) => !event.classification.isLikelyMusic && event.classification.eventType !== "unknown"
-      ).length;
-      const ambiguousCount = classifiedMatchedEvents.filter(
-        (event) => !event.classification.isLikelyMusic && event.classification.eventType === "unknown"
-      ).length;
-
-      allTonightEvents.push(...matchedEvents);
-      statuses.push({
-        sourceName: source.name,
-        parserName: source.parser,
-        ok: true,
-        fetchStatus: source.parser === "configuredTodo" ? "skipped" : "fetched",
-        message: result.statusMessage,
-        candidateCount: result.candidateCount ?? result.events.length,
-        matchedCount: matchedEvents.length,
-        matchedLabel,
-        parserConfidence: result.parserConfidence,
-        uncertainCount: result.uncertainCount ?? 0,
-        likelyMusicCount,
-        excludedCount,
-        ambiguousCount
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      statuses.push({
-        sourceName: source.name,
-        parserName: source.parser,
-        ok: false,
-        fetchStatus: "failed",
-        message: `fetch or parse failed: ${message}`,
-        candidateCount: 0,
-        matchedCount: 0,
-        matchedLabel
-      });
-    }
-  }
+  const { events, statuses } = await collectScoutListings(sources, {
+    now, startKey, endKey, matchedLabel, concurrency: options.concurrency
+  });
 
   const seenEventIds = new Set(seenStore.seenEventIds);
-  const classifiedTonightEvents = classifyEvents(allTonightEvents);
+  const classifiedTonightEvents = classifyEvents(events);
   const rankedEvents = rankEvents(classifiedTonightEvents, preferences, seenEventIds);
   const preview =
     reportKind === "week"
@@ -125,15 +82,6 @@ export async function runScout(options: RunScoutOptions = {}): Promise<ScoutRunR
       ? generateWeeklyEmailHtml(now, rankedEvents, startKey, endKey, { includeEvaluatedShows })
       : generateEmailHtml(now, rankedEvents);
   const finalEmailItemCount = rankedEvents.length;
-
-  if (updateSeen) {
-    await writeSeenEventsStore({
-      seenEventIds: [
-        ...seenStore.seenEventIds,
-        ...rankedEvents.filter((event) => event.verdict !== "Skip").map((event) => event.id)
-      ]
-    });
-  }
 
   return {
     generatedAt: now,

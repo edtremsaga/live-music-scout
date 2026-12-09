@@ -4,7 +4,7 @@ import { sendEmail } from "./sendEmail.js";
 import { generatePreSendVerificationEmail } from "./verifyReport.js";
 
 async function main(): Promise<void> {
-  const result = await runScout({ updateSeen: false });
+  const result = await runScout({ updateSeen: false, fresh: true });
   const report = generatePreSendVerificationEmail(result);
   console.log(report.text);
   console.log("");

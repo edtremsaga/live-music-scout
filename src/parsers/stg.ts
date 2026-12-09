@@ -205,7 +205,7 @@ export async function parseStgCalendar(html: string, context: ParserContext): Pr
   if (context.purpose === "booking") return result;
 
   const today = getTonightKey(context.now, context.timezone);
-  const weekEnd = getDateKeyWithOffset(context.now, 7, context.timezone);
+  const weekEnd = context.detailEndKey ?? getDateKeyWithOffset(context.now, 7, context.timezone);
   const candidates = result.events.filter((event) => event.date >= today && event.date <= weekEnd
     && event.url.startsWith(`${STG_BASE_URL}/events/`) && event.url !== context.source.url
     && !event.genreHints.some((hint) => hint === "Comedy" || hint === "Dance class" || hint === "musical theater"));

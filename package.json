@@ -4,6 +4,8 @@
   "private": true,
   "description": "Local TypeScript CLI for scouting Seattle-area live music tonight.",
   "scripts": {
+    "scout:web": "next dev --webpack --hostname 127.0.0.1",
+    "scout:web:worker": "node --import tsx src/web/previewWorker.ts",
     "booking:scout": "node --import tsx src/bookingScout.ts",
     "booking:scout:email": "node --import tsx src/bookingScout.ts --email",
     "scout": "node --import tsx src/index.ts",
@@ -17,7 +19,8 @@
     "scout:week:email": "node --import tsx src/scoutWeekEmail.ts",
     "scout:week:email:full": "node --import tsx src/scoutWeekEmail.ts --full",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/**/*.test.ts"
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "build": "next build --webpack"
   },
   "engines": {
     "node": ">=20"
@@ -25,11 +28,17 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "dotenv": "^17.4.2",
-    "nodemailer": "^8.0.6"
+    "next": "16.4.6",
+    "nodemailer": "^8.0.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

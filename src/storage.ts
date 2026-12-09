@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+
+import { getDataPath } from "./config.js";
 
 import type { SeenEventsStore } from "./types.js";
 
-const seenEventsPath = resolve(process.cwd(), "data/seen-events.json");
+const seenEventsPath = getDataPath("data/seen-events.json");
 
 export async function readSeenEventsStore(): Promise<SeenEventsStore> {
   try {

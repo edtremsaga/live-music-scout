@@ -181,3 +181,51 @@ leads. Terminal output is the default. Use `--output PATH` to save a text copy
 at a new path, or `--email` to send the report to the configured Live Music
 Scout recipient. You can combine the options. `booking:scout:email` is a
 shortcut for `booking:scout -- --email`.
+
+### Local website prototype
+
+Use Node.js 24 or later for the web prototype. From this folder, run `npm install`
+and start the site:
+
+```bash
+npm run scout:web
+```
+
+Open [the local prototype](http://127.0.0.1:3000), enter a sample email address,
+and select Today or Seven days. The site can finish a request after you close
+the page. Reopen the page in the same browser to read the report.
+
+The local website and the standard CLI share one Today report per Seattle
+calendar date. The first successful request checks the calendars, ranks shows
+using your saved CLI preferences and seen-event history, and saves the rendered
+report. Later Today requests reuse that report. Use the verification commands
+when you need a fresh source check. The website's Seven days reports use a
+short-lived snapshot and show the calendar check time and source coverage.
+The preview keeps its queue and generated reports in your Mac's temporary
+directory. The default mode displays reports in the browser. To test real
+delivery locally with the same SMTP sender used by the CLI, start the site with:
+
+```bash
+SCOUT_WEB_EMAIL=live npm run scout:web -- --port 3031
+```
+
+Open [the local email test](http://127.0.0.1:3031) and enter the address
+configured in `EMAIL_TO`. New requests in this mode send email and still show
+the report in the browser. Previously submitted previews stay in preview mode.
+
+### Private Vercel preview
+
+Use Node.js 24 and enable Vercel Authentication for the preview before enabling
+report requests. Connect a Neon Postgres database reserved for this preview,
+and run `data/hosted-reports.sql` once against that database.
+
+In Vercel's Preview environment, set `DATABASE_URL` to the Neon connection
+string, set `SCOUT_HOSTED_PREVIEW=1` and `SCOUT_WEB_EMAIL=live`, and configure the
+SMTP variables in `.env.example`. Keep the SMTP password and database URL in
+Vercel's environment settings. The preview accepts only the configured
+`EMAIL_TO` address. Production requests remain disabled.
+
+Submit one Today and one Seven days request from the protected preview, and
+check the recipient inbox for both. The preview stores job status, delivery
+status and cached reports in Postgres. If execution stops while sending an email,
+polling can recover the report and show delivery as unconfirmed without resending.

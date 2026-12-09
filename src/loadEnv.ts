@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import { getDataPath } from "./config.js";
 
 let didLoadEnv = false;
 
@@ -7,7 +8,7 @@ export function loadEnv(): void {
     return;
   }
 
-  config();
-  config({ path: ".env.local", override: true });
+  config({ path: getDataPath(".env"), quiet: true });
+  config({ path: getDataPath(".env.local"), override: true, quiet: true });
   didLoadEnv = true;
 }

@@ -3,16 +3,16 @@ import { resolve } from "node:path";
 
 import type { Preferences, SeenEventsStore, SourceConfig } from "./types.js";
 
-const root = process.cwd();
+export const scoutProjectRoot = resolve(process.env.SCOUT_PROJECT_ROOT ?? process.cwd());
 
 async function readJsonFile<T>(relativePath: string): Promise<T> {
-  const filePath = resolve(root, relativePath);
+  const filePath = getDataPath(relativePath);
   const raw = await readFile(filePath, "utf8");
   return JSON.parse(raw) as T;
 }
 
 export function getDataPath(relativePath: string): string {
-  return resolve(root, relativePath);
+  return resolve(scoutProjectRoot, relativePath);
 }
 
 export async function loadSources(): Promise<SourceConfig[]> {
