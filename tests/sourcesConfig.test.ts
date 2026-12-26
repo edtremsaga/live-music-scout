@@ -269,12 +269,12 @@ test("Climate Pledge Arena is configured as a live large-venue music source", ()
   const climatePledge = sources.find((source) => source.name === "Climate Pledge Arena");
 
   assert.ok(climatePledge);
-  assert.equal(climatePledge.url, "https://www.ticketmaster.com/climate-pledge-arena-tickets-seattle/venue/123894");
+  assert.equal(climatePledge.url, "https://climatepledgearena.com/events/");
   assert.equal(climatePledge.parser, "climatePledge");
   assert.equal(climatePledge.sourceType, "large_venue");
   assert.equal(climatePledge.musicOnly, true);
   assert.equal(climatePledge.parserStatus, "live");
-  assert.match(climatePledge.notes ?? "", /Ticketmaster public JSON-LD/i);
+  assert.match(climatePledge.notes ?? "", /official public calendar/i);
   assert.match(climatePledge.notes ?? "", /MusicEvent/i);
 });
 
@@ -283,7 +283,7 @@ test("Chateau Ste. Michelle Summer Concerts is configured as a live seasonal out
   const chateau = sources.find((source) => source.name === "Chateau Ste. Michelle Summer Concerts");
 
   assert.ok(chateau);
-  assert.equal(chateau.url, "https://www.ste-michelle.com/visit-us/summer-concerts");
+  assert.equal(chateau.url, "https://www.ste-michelle.com/concerts/summer-concerts");
   assert.equal(chateau.parser, "chateauSteMichelle");
   assert.equal(chateau.sourceType, "seasonal_outdoor");
   assert.equal(chateau.seasonal, true);
@@ -315,7 +315,6 @@ test("EverOut venue additions use verified calendars or an explicit TODO", () =>
   const expected = {
     "Black Lodge": "blackLodge",
     "The Vera Project": "veraProject",
-    "The Couth Buzzard": "configuredTodo",
     "Gallery 1412": "gallery1412",
     "Zen Arts Group": "zenArtsGroup",
     "WAMU Theater": "wamuTheater"

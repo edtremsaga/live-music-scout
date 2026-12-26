@@ -685,23 +685,46 @@ function getVenueFallbackLine(event: RankedEvent, timeframe: string, variantInde
   return `Looks like a decent live-music option for ${timeframe}. Check a clip first.`;
 }
 
-function buildWhyLine(event: RankedEvent, timeframe = "tonight", context?: WhyLineContext): string {
-  const tags = inferEventTags(event);
-  const primaryTag = getPrimaryEventTag(tags);
-  const stemKey = primaryTag ? `tag:${primaryTag}` : `venue:${publicText(event.venue || event.sourceName).toLowerCase()}`;
-  const usedCount = context?.usedStems.get(stemKey) ?? 0;
-
-  if (context) {
-    context.usedStems.set(stemKey, usedCount + 1);
+function buildWhyLine(event: RankedEvent, _timeframe = "tonight", _context?: WhyLineContext): string {
+  // Use listing facts, never venue defaults, ranking reasons or inferred artist-name genres.
+  const description = publicText(event.description).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const title = publicText(event.artist ?? event.title);
+  const release = title.match(/\b(album|record|EP|single) release\b/i);
+  if (release) {
+    return `${release[1].toLowerCase() === "ep" ? "EP" : release[1][0].toUpperCase() + release[1].slice(1).toLowerCase()} release show.`;
   }
 
-  const lead = getEventLead(primaryTag, event);
+  const tribute = title.match(/\btribute to\s+([^()+,]+?)(?:\s+featuring|\s+with|\)|$)/i)
+    ?? title.match(/^(.+?)\s+tribute\b/i);
+  if (tribute) return `Music of ${publicText(tribute[1]).replace(/\s+night$/i, "")}.`;
 
-  if (lead) {
-    return lead;
+  if (/\bsalsa\b/i.test(description) && /\bdanc(?:e|ing)\b/i.test(description)) {
+    return "Salsa with dancing.";
+  }
+  if (/\bsax(?:man|ophon(?:e|ist))\b/i.test(description) && /\bcontemporary classics\b/i.test(description)) {
+    return "Saxophone-led contemporary classics.";
   }
 
-  return getVenueFallbackLine(event, timeframe, usedCount);
+  const musicDetail = /\bacoustic\b|\bmandolin\b|\bsax(?:man|ophon(?:e|ist))\b|\b(?:classic|indie|psychedelic|alternative) rock\b|\boriginal songs\b|\b(?:jazz|blues|soul|funk|folk|Americana|bluegrass|reggae|salsa)\b|\bsinger.songwriter\b/i;
+  const sentences = description.match(/[^.!?]+[.!?]?/g) ?? [];
+  for (const sentence of sentences) {
+    if (!musicDetail.test(sentence) || /\bno (?:live )?music\b|\bnot (?:a |an )?(?:jazz|blues|rock|folk|soul|funk)\b/i.test(sentence)) continue;
+    let detail = sentence.trim();
+    const featuring = detail.match(/\bfeaturing\s+(.+)/i);
+    if (featuring && musicDetail.test(featuring[1])) detail = `Featuring ${featuring[1].replace(/\bspecial\s+/i, "")}`;
+    detail = detail.replace(/\s+and you should be in the room[.!]?$/i, "");
+    const words = detail.split(/\s+/);
+    // Keep excerpts brief, avoiding long promotional paragraphs and cut-off clauses.
+    if (words.length < 4 || words.length > 25 || detail.length > 200) continue;
+    detail = detail[0].toUpperCase() + detail.slice(1).replace(/[.!?]+$/, "") + ".";
+    if (/\boriginal songs\b/i.test(detail) && /\bno cover\b/i.test(description) && /(?:must have|requires?|required).*?ticket|ticket.*?(?:entry|required)/i.test(description)) {
+      detail += " No cover; ticket required.";
+    }
+    return detail;
+  }
+
+  const benefit = title.match(/\b(?:benefit(?:ting|ing)?|fundraiser)\s+(?:for\s+)?([^*()]+?)(?:\*|\)|$)/i);
+  return benefit ? `Benefit for ${publicText(benefit[1])}.` : "";
 }
 
 function getEvaluatedNote(event: RankedEvent): string | undefined {
@@ -753,7 +776,7 @@ function renderHighlight(event: RankedEvent, context?: WhyLineContext): string {
     `- Venue: ${venue}`,
     `- Time: ${timeLine}`,
     `- Location: ${location}`,
-    `- Why it looks good: ${publicText(why)}`,
+    ...(why ? [`- About the show: ${publicText(why)}`] : []),
     `- Source: ${formatSourceLinkMarkdown(event)}`
   ];
 
@@ -839,7 +862,7 @@ function renderHighlightHtml(event: RankedEvent, context?: WhyLineContext): stri
     `<li><strong>Venue:</strong> ${escapeHtml(venue)}</li>`,
     `<li><strong>Time:</strong> ${escapeHtml(timeLine)}</li>`,
     `<li><strong>Location:</strong> ${escapeHtml(location)}</li>`,
-    `<li><strong>Why it looks good:</strong> ${escapeHtml(publicText(why))}</li>`,
+    ...(why ? [`<li><strong>About the show:</strong> ${escapeHtml(publicText(why))}</li>`] : []),
     `<li><strong>Source:</strong> ${formatSourceLinkHtml(event)}</li>`,
     "</ul>"
   ];
@@ -1095,6 +1118,7 @@ function renderWeeklyHighlight(group: WeeklyHighlightGroup, context?: WhyLineCon
   const times = formatWeeklyTimes(group.events);
   const availability = group.events.every((event) => getAvailabilityLine(event) === "Sold out") ? "Sold out" : undefined;
   const ticketsLine = getTicketsLine(representative);
+  const why = buildWhyLine(representative, "this week", context);
 
   return [
     `### ${title}`,
@@ -1103,7 +1127,7 @@ function renderWeeklyHighlight(group: WeeklyHighlightGroup, context?: WhyLineCon
     times ? `- ${dates.length === 1 ? "Time" : "Times"}: ${times}` : undefined,
     `- Location: ${location}`,
     availability ? `- Availability: ${availability}` : undefined,
-    `- Why it looks good: ${publicText(buildWhyLine(representative, "this week", context))}`,
+    why ? `- About the show: ${publicText(why)}` : undefined,
     ticketsLine ? `- ${ticketsLine}` : undefined,
     `- Source: ${formatSourceLinkMarkdown(representative)}`
   ]
@@ -1125,6 +1149,7 @@ function renderWeeklyHighlightHtml(
   const times = formatWeeklyTimes(group.events);
   const availability = group.events.every((event) => getAvailabilityLine(event) === "Sold out") ? "Sold out" : undefined;
   const ticketsLine = getTicketsLine(representative);
+  const why = buildWhyLine(representative, "this week", context);
   const content = [
     `<h3>${escapeHtml(title)}</h3>`,
     "<ul>",
@@ -1133,7 +1158,7 @@ function renderWeeklyHighlightHtml(
     times ? `<li><strong>${dates.length === 1 ? "Time" : "Times"}:</strong> ${escapeHtml(times)}</li>` : undefined,
     `<li><strong>Location:</strong> ${escapeHtml(location)}</li>`,
     availability ? `<li><strong>Availability:</strong> ${escapeHtml(availability)}</li>` : undefined,
-    `<li><strong>Why it looks good:</strong> ${escapeHtml(publicText(buildWhyLine(representative, "this week", context)))}</li>`,
+    why ? `<li><strong>About the show:</strong> ${escapeHtml(publicText(why))}</li>` : undefined,
     ticketsLine ? `<li><strong>Tickets:</strong> ${escapeHtml(publicText(representative.ticketPriceText))}</li>` : undefined,
     `<li><strong>Source:</strong> ${formatSourceLinkHtml(representative)}</li>`,
     "</ul>"

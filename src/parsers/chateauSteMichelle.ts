@@ -157,14 +157,18 @@ export function parseChateauSteMichelle(html: string, context: ParserContext): P
     seenKeys.add(dedupeKey);
   }
 
+  const confirmedEmpty = listings.length === 0
+    && /there are currently no upcoming events\b/i.test(stripHtml(html));
   return {
     events,
     candidateCount,
-    uncertainCount: 0,
-    parserConfidence: events.length > 0 ? "High" : "Low",
+    uncertainCount: listings.length > 0 || confirmedEmpty ? 0 : 1,
+    parserConfidence: listings.length > 0 || confirmedEmpty ? "High" : "Low",
     statusMessage:
       candidateCount > 0
         ? "parsed Chateau Ste. Michelle public summer concert rows"
-        : "Chateau Ste. Michelle page fetched but no current public summer concert rows were recognized"
+        : confirmedEmpty
+          ? "Chateau Ste. Michelle public calendar explicitly reports no upcoming events"
+          : "Chateau Ste. Michelle page fetched but no current public summer concert rows were recognized"
   };
 }

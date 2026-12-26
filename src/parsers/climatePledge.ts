@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { cleanDisplayText, getTonightKey, normalizeWhitespace } from "../dateUtils.js";
+import { cleanDisplayText, extractTime, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
 import { getPublicShowFormat, isNonPublicShow } from "../eventFormat.js";
 import { normalizePublicImageUrl } from "../imageUtils.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
@@ -72,9 +72,9 @@ function parseTime(value: string | undefined): string | undefined {
   return `${hour12}:${match[2]} ${suffix}`;
 }
 
-function collectGenreHints(event: TicketmasterJsonLdEvent): string[] {
+function collectGenreHints(event: TicketmasterJsonLdEvent, context: ParserContext): string[] {
   const blob = `${event.name ?? ""} ${event.description ?? ""}`.toLowerCase();
-  const hints = new Set<string>(["large arena concert", "Ticketmaster MusicEvent", "Climate Pledge Arena"]);
+  const hints = new Set<string>(["large arena concert", new URL(context.source.url).hostname === "climatepledgearena.com" ? "public calendar MusicEvent" : "Ticketmaster MusicEvent", "Climate Pledge Arena"]);
   const keywordPairs: Array<[string, string]> = [
     ["rock", "rock"],
     ["pop", "pop"],
@@ -142,6 +142,31 @@ export function extractClimatePledgeJsonLdEvents(html: string): TicketmasterJson
   return events;
 }
 
+// The arena publishes dated event cards in ordinary public HTML.
+export function extractClimatePledgeCalendarEvents(html: string, context: ParserContext): TicketmasterJsonLdEvent[] {
+  const events: TicketmasterJsonLdEvent[] = [];
+  for (const block of html.split(/<div\b(?=[^>]*data-elementor-type="loop-item")/i).slice(1)) {
+    const root = block.slice(0, block.indexOf(">"));
+    const title = block.match(/<h3\b[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    const dateText = stripHtml(block.match(/<div class="usheru-event-dates">([\s\S]*?)<\/div>/i)?.[1] ?? "");
+    const date = parseMonthDayText(dateText, context.now, context.timezone);
+    if (!title || !date || !/\btribe_events\b/.test(root)) continue;
+    const time = extractTime(dateText);
+    const clock = time?.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i);
+    const hour = clock ? Number(clock[1]) % 12 + (clock[3].toUpperCase() === "PM" ? 12 : 0) : undefined;
+    events.push({
+      "@type": /\bevent_type-sports\b|\bcat_sports\b/.test(root) ? "SportsEvent"
+        : /\bevent_type-music\b|\bcat_concerts\b/.test(root) ? "MusicEvent" : "Event",
+      name: cleanDisplayText(stripHtml(title[2])), url: title[1],
+      startDate: date + (hour !== undefined ? `T${String(hour).padStart(2, "0")}:${clock?.[2] ?? "00"}:00` : ""),
+      image: block.match(/<img\b[^>]*\bsrc="([^"]+)"/i)?.[1],
+      description: /\bcomedy\b/i.test(root) ? "Public comedy show" : undefined,
+      location: { name: "Climate Pledge Arena" }
+    });
+  }
+  return events;
+}
+
 export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, context: ParserContext): LiveMusicEvent | undefined {
   const title = cleanDisplayText(event.name);
   const description = cleanDisplayText(event.description);
@@ -175,13 +200,15 @@ export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, cont
     location: CLIMATE_PLEDGE_LOCATION,
     url,
     sourceName: context.source.name,
-    genreHints: format ? [format] : collectGenreHints(event),
+    genreHints: format ? [format] : collectGenreHints(event, context),
     description: description || undefined,
     imageUrl,
     imageAlt: imageUrl ? `${title} event image` : undefined,
     confidence: "High",
     basis: normalizeWhitespace([
-      "Parsed from Ticketmaster public JSON-LD for Climate Pledge Arena",
+      new URL(context.source.url).hostname === "climatepledgearena.com"
+        ? "Parsed from Climate Pledge Arena official public calendar cards"
+        : "Parsed from Ticketmaster public JSON-LD for Climate Pledge Arena",
       format ?? "schema.org MusicEvent",
       "sports, add-ons, passes, suites, parking, and arena tours are excluded"
     ].join("; "))
@@ -190,7 +217,12 @@ export function normalizeClimatePledgeEvent(event: TicketmasterJsonLdEvent, cont
 
 export function parseClimatePledge(html: string, context: ParserContext): ParserResult {
   const todayKey = getTonightKey(context.now, context.timezone);
-  const jsonLdEvents = extractClimatePledgeJsonLdEvents(html);
+  const cardEvents = extractClimatePledgeCalendarEvents(html, context);
+  const jsonLdEvents = [...cardEvents, ...extractClimatePledgeJsonLdEvents(html)];
+  const hasNextPage = /usheru-events-archive__page-link--next/.test(html);
+  const lastVisibleDate = cardEvents.map((event) => event.startDate!.slice(0, 10)).sort().at(-1);
+  const requestedEnd = context.detailEndKey ?? getTonightKey(new Date(context.now.getTime() + 7 * 86400000), context.timezone);
+  const partialCalendar = hasNextPage && (!lastVisibleDate || lastVisibleDate < requestedEnd);
   const events: LiveMusicEvent[] = [];
   const seenIds = new Set<string>();
   let candidateCount = 0;
@@ -219,11 +251,14 @@ export function parseClimatePledge(html: string, context: ParserContext): Parser
   return {
     events,
     candidateCount,
-    uncertainCount: 0,
-    parserConfidence: events.length > 0 ? "High" : "Low",
-    statusMessage:
-      events.length > 0
-        ? "parsed Climate Pledge Arena events from Ticketmaster public JSON-LD"
-        : "Ticketmaster venue page fetched, but no current Climate Pledge Arena listings matched the scout's formats"
+    uncertainCount: partialCalendar || jsonLdEvents.length === 0 ? 1 : 0,
+    parserConfidence: partialCalendar ? "Medium" : jsonLdEvents.length > 0 ? "High" : "Low",
+    statusMessage: partialCalendar
+      ? "Climate Pledge Arena calendar read, but later pages are needed to cover the requested dates"
+      : cardEvents.length > 0
+        ? "parsed official Climate Pledge Arena public calendar; sports and non-show extras excluded"
+        : events.length > 0
+          ? "parsed Climate Pledge Arena events from Ticketmaster public JSON-LD"
+          : "Calendar fetched, but no dated Climate Pledge Arena event rows were recognized"
   };
 }

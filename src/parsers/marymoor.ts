@@ -138,14 +138,18 @@ export function parseMarymoor(html: string, context: ParserContext): ParserResul
     seenKeys.add(dedupeKey);
   }
 
+  const confirmedEmpty = listings.length === 0
+    && /there are currently no upcoming events\b/i.test(stripHtml(html));
   return {
     events,
     candidateCount,
-    uncertainCount: 0,
-    parserConfidence: events.length > 0 ? "High" : "Low",
+    uncertainCount: listings.length > 0 || confirmedEmpty ? 0 : 1,
+    parserConfidence: listings.length > 0 || confirmedEmpty ? "High" : "Low",
     statusMessage:
       candidateCount > 0
         ? "parsed Marymoor Live public concert rows"
-        : "Marymoor Live page fetched but no current public concert rows were recognized"
+        : confirmedEmpty
+          ? "Marymoor Live public calendar explicitly reports no upcoming events"
+          : "Marymoor Live page fetched but no current public concert rows were recognized"
   };
 }

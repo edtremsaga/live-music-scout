@@ -376,7 +376,7 @@
   },
   {
     "name": "Chateau Ste. Michelle Summer Concerts",
-    "url": "https://www.ste-michelle.com/visit-us/summer-concerts",
+    "url": "https://www.ste-michelle.com/concerts/summer-concerts",
     "parser": "chateauSteMichelle",
     "location": "Woodinville, WA",
     "areaTags": ["Eastside", "Woodinville", "Outdoor"],
@@ -388,14 +388,14 @@
   },
   {
     "name": "Climate Pledge Arena",
-    "url": "https://www.ticketmaster.com/climate-pledge-arena-tickets-seattle/venue/123894",
+    "url": "https://climatepledgearena.com/events/",
     "parser": "climatePledge",
     "location": "Seattle, WA",
     "areaTags": ["Seattle", "Lower Queen Anne"],
     "sourceType": "large_venue",
     "musicOnly": true,
     "parserStatus": "live",
-    "notes": "Live parser reads Ticketmaster public JSON-LD for Climate Pledge Arena and accepts MusicEvent entries, public comedy shows, and dance classes"
+    "notes": "Live parser reads official public calendar cards and MusicEvent JSON-LD; sports and non-show extras excluded; later pages flagged when needed"
   },
   {
     "name": "Nectar Lounge",
@@ -485,17 +485,6 @@
     "musicOnly": true,
     "parserStatus": "live",
     "notes": "Reads Rain City Wail's venue calendar for The Vera Project's Seattle Center room."
-  },
-  {
-    "name": "The Couth Buzzard",
-    "url": "https://www.couthbuzzard.com/event-calendar",
-    "parser": "configuredTodo",
-    "location": "8310 Greenwood Ave N, Seattle, WA 98103",
-    "areaTags": ["Seattle", "Greenwood"],
-    "sourceType": "venue",
-    "musicOnly": true,
-    "parserStatus": "todo",
-    "notes": "parser TODO: The shop uses a Styled Calendar embed that provides no dated events in its public static page; no reliable public feed verified."
   },
   {
     "name": "Gallery 1412",

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { cleanDisplayText, getTonightKey, normalizeWhitespace, parseMonthDayText, stripHtml } from "../dateUtils.js";
+import { fetchPage } from "../fetchPage.js";
 import type { LiveMusicEvent, ParserContext, ParserResult } from "../types.js";
 
 const KEXP_BASE_URL = "https://www.kexp.org";
@@ -42,7 +43,7 @@ function cleanKexpTitle(title: string): string {
 }
 
 function splitVenueAndLocation(subtitle: string): Pick<KexpListing, "venue" | "location"> {
-  const [venueText, addressText] = subtitle.split(/\s*\/\/\s*/, 2).map(cleanDisplayText);
+  const [venueText, addressText] = subtitle.split(/\s*\/\/\s*|\s+(?=\d+\s+[^,]+,\s*Seattle\b)/, 2).map(cleanDisplayText);
 
   if (addressText) {
     return {
@@ -79,7 +80,10 @@ function isPublicInPersonRow(title: string, subtitle: string): boolean {
     return false;
   }
 
+  if (/\bblood drive\b|\bin our blood\b|\bdonat(?:e|ion)\b|\bdrive tour\b/i.test(title)) return false;
+  if (/KEXP Studio/i.test(subtitle) && !/open to the public/i.test(title)) return false;
   return /open to the public/i.test(title)
+    || /\bSeattle\b/i.test(subtitle)
     || subtitle.includes("//")
     || /KEXP Studio|Laser Dome|Pacific Science Center/i.test(subtitle);
 }
@@ -102,7 +106,12 @@ export function extractKexpListings(html: string, context: ParserContext): KexpL
     const href = extractFirst(/<a href="([^"]+)" class="ListCard-title">/i, row);
     const originalTitle = cleanDisplayText(extractFirst(/class="ListCard-title">([\s\S]*?)<\/a>/i, row));
     const subtitle = cleanDisplayText(stripHtml(extractFirst(/class="ListCard-subtitle"[^>]*>([\s\S]*?)<\/a>/i, row) ?? ""));
-    const date = parseMonthDayText(dateText, context.now, context.timezone);
+    let date = parseMonthDayText(dateText, context.now, context.timezone);
+    const today = getTonightKey(context.now, context.timezone);
+    // The upcoming calendar omits years. January after December belongs to next year.
+    if (date && !/\b\d{4}\b/.test(dateText) && Number(today.slice(5, 7)) - Number(date.slice(5, 7)) >= 6) {
+      date = `${Number(today.slice(0, 4)) + 1}${date.slice(4)}`;
+    }
 
     if (!date || !href || !originalTitle || !subtitle || !isPublicInPersonRow(originalTitle, subtitle)) {
       continue;
@@ -156,18 +165,7 @@ export function extractKexpDetail(html: string): KexpDetail {
 }
 
 async function fetchKexpDetail(url: string): Promise<KexpDetail> {
-  const response = await fetch(url, {
-    headers: {
-      accept: "text/html,application/xhtml+xml",
-      "user-agent": "LiveMusicScout/0.1 (+local CLI prototype)"
-    }
-  });
-
-  if (!response.ok) {
-    return {};
-  }
-
-  return extractKexpDetail(await response.text());
+  return extractKexpDetail(await fetchPage(url));
 }
 
 function collectGenreHints(listing: KexpListing): string[] {
@@ -194,6 +192,7 @@ export async function parseKexp(html: string, context: ParserContext): Promise<P
   const listings = extractKexpListings(html, context);
   const events: LiveMusicEvent[] = [];
   const seenKeys = new Set<string>();
+  let detailFailures = 0;
   const todayKey = getTonightKey(context.now, context.timezone);
 
   for (const listing of listings) {
@@ -201,7 +200,10 @@ export async function parseKexp(html: string, context: ParserContext): Promise<P
       continue;
     }
 
-    const detail = await fetchKexpDetail(listing.url);
+    let detail: KexpDetail = {};
+    let detailFailed = false;
+    try { detail = await fetchKexpDetail(listing.url); } catch { detailFailed = true; }
+    if (detailFailed) detailFailures += 1;
     const dedupeKey = `${listing.title}|${listing.date}|${detail.time ?? ""}|${listing.url}`;
 
     if (seenKeys.has(dedupeKey)) {
@@ -220,7 +222,7 @@ export async function parseKexp(html: string, context: ParserContext): Promise<P
       sourceName: context.source.name,
       genreHints: collectGenreHints(listing),
       description: detail.description,
-      confidence: "High",
+      confidence: detailFailed ? "Medium" : "High",
       basis: normalizeWhitespace([
         "Parsed from KEXP public events page rows",
         detail.time ? `public detail page includes start time ${detail.time}` : "time was not clearly extracted from the public detail page",
@@ -231,14 +233,18 @@ export async function parseKexp(html: string, context: ParserContext): Promise<P
     seenKeys.add(dedupeKey);
   }
 
+  const recognizedCalendar = /class="ListCard-row"/.test(html)
+    && /class="ListCard-value"/.test(html) && /class="ListCard-title"/.test(html);
   return {
     events,
     candidateCount: listings.length,
-    uncertainCount: 0,
-    parserConfidence: events.length > 0 ? "High" : "Low",
+    uncertainCount: recognizedCalendar ? detailFailures : 1,
+    parserConfidence: recognizedCalendar ? (detailFailures ? "Medium" : "High") : "Low",
     statusMessage:
       listings.length > 0
-        ? "parsed public in-person KEXP event rows"
-        : "KEXP events page fetched but no public in-person event rows were recognized"
+        ? `parsed public in-person KEXP event rows${detailFailures ? `; ${detailFailures} detail pages unavailable` : ""}`
+        : recognizedCalendar
+          ? "KEXP calendar read; listed rows are broadcast-only, non-music, outside Seattle, or past dates"
+          : "KEXP events page fetched but no public in-person event rows were recognized"
   };
 }

@@ -365,265 +365,77 @@ test("preview uses highlights and all evaluated sections", () => {
   assert.match(output, /## All Evaluated Shows/);
 });
 
-test("generic daily why-line keeps tonight wording", () => {
-  const event = makeRankedEvent({
-    sourceName: "Sunset Tavern",
-    venue: "Sunset Tavern",
-    url: "https://link.dice.fm/example"
-  });
+function recommendationFormats(event: RankedEvent): string[] {
+  const now = new Date("2026-04-25T12:00:00-07:00");
+  return [generateEmailPreview(now, [event]), generateEmailHtml(now, [event]),
+    generateWeeklyEmailPreview(now, [event], "2026-04-25", "2026-05-02"),
+    generateWeeklyEmailHtml(now, [event], "2026-04-25", "2026-05-02")];
+}
 
-  const output = generateEmailPreview(new Date("2026-04-25T19:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Looks like a decent live-music option for tonight/);
-});
-
-test("SeaMonster highlights use venue-specific why-line wording", () => {
-  const event = makeRankedEvent({
-    title: "Suffering Yuckheads",
-    sourceName: "SeaMonster Lounge",
-    venue: "SeaMonster Lounge",
-    date: "2026-04-29",
-    time: "7:30 PM",
-    url: "https://www.seamonsterlounge.com/event-info/suffering-yuckheads-2026-04-29-19-30"
-  });
-
-  const output = generateEmailPreview(new Date("2026-04-29T12:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Credible local club show at a trusted venue\./);
-});
-
-test("Neumos and Barboza highlights use venue-specific why-line wording", () => {
-  const neumos = makeRankedEvent({
-    title: "Grace Ives",
-    sourceName: "Neumos",
-    venue: "Neumos",
-    date: "2026-05-01",
-    time: "5:00 PM",
-    url: "https://www.neumos.com/events/detail/grace-ives-tickets-1341247"
-  });
-  const barboza = makeRankedEvent({
-    title: "Daniel Romano's Outfit",
-    sourceName: "Barboza",
-    venue: "Barboza",
-    date: "2026-05-01",
-    time: "6:30 PM",
-    url: "https://www.thebarboza.com/events/detail/daniel-romanos-outfit-tickets-1352175"
-  });
-
-  const output = generateEmailPreview(new Date("2026-05-01T12:00:00-07:00"), [neumos, barboza]);
-
-  assert.match(output, /Why it looks good: Touring club show at Neumos\./);
-  assert.match(output, /Why it looks good: Nice early-evening option\./);
-});
-
-test("Chop Suey highlights use venue-specific why-line wording", () => {
-  const event = makeRankedEvent({
-    title: "Beautiful Freaks, Universe, Casino Youth, Fatal Femmes, Nerve Rot",
-    sourceName: "Chop Suey",
-    venue: "Chop Suey",
-    date: "2026-04-30",
-    time: "7:30 PM",
-    url: "https://chopsuey.com/tm-event/beautiful-freaks/"
-  });
-
-  const output = generateEmailPreview(new Date("2026-04-30T12:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Good Capitol Hill club show\./);
-});
-
-test("Conor Byrne Pub highlights use venue-specific why-line wording", () => {
-  const event = makeRankedEvent({
-    title: "Moonlight Remedy + Victor Artis + Good Enough",
-    sourceName: "Conor Byrne Pub",
-    venue: "Conor Byrne Pub",
-    date: "2026-04-30",
-    time: "8:00 PM",
-    url: "https://www.conorbyrnepub.com/#/events/166862"
-  });
-
-  const output = generateEmailPreview(new Date("2026-04-30T12:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Good Ballard pub show\./);
-});
-
-test("The Crocodile highlights use venue-specific why-line wording", () => {
-  const event = makeRankedEvent({
-    title: "Moonchild, Brittney Carter",
-    sourceName: "The Crocodile",
-    venue: "The Crocodile",
-    date: "2026-05-01",
-    time: "8:00 PM",
-    url: "https://www.ticketweb.com/event/moonchild-the-crocodile-tickets/1"
-  });
-
-  const output = generateEmailPreview(new Date("2026-05-01T12:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Touring club show at Belltown\./);
-});
-
-test("Climate Pledge highlights use big-arena why-line wording", () => {
-  const event = makeRankedEvent({
-    title: "Florence + The Machine",
-    sourceName: "Climate Pledge Arena",
-    venue: "Climate Pledge Arena",
-    date: "2026-05-12",
-    time: "7:30 PM",
-    url: "https://www.ticketmaster.com/florence-the-machine-seattle-washington-05-12-2026/event/0F0062E2"
-  });
-
-  const output = generateEmailPreview(new Date("2026-05-12T12:00:00-07:00"), [event]);
-
-  assert.match(output, /Why it looks good: Big touring show\. Good if you already like the artist\./);
-});
-
-test("why-lines use event-specific release and tribute cues before venue boilerplate", () => {
-  const albumRelease = makeRankedEvent({
-    id: "album-release",
-    title: "Guest Directors (Album Release) with Model Shop",
-    artist: "Guest Directors (Album Release) with Model Shop",
-    sourceName: "Conor Byrne Pub",
-    venue: "Conor Byrne Pub",
-    date: "2026-05-02",
-    time: "9:00 PM",
-    url: "https://www.conorbyrnepub.com/#/events/album"
-  });
-  const tribute = makeRankedEvent({
-    id: "tribute",
-    title: "Big Thief Tribute Night",
-    artist: "Big Thief Tribute Night",
-    sourceName: "Conor Byrne Pub",
-    venue: "Conor Byrne Pub",
-    date: "2026-05-07",
-    time: "8:00 PM",
-    url: "https://www.conorbyrnepub.com/#/events/tribute"
-  });
-
-  const output = generateWeeklyEmailPreview(
-    new Date("2026-05-01T12:00:00-07:00"),
-    [albumRelease, tribute],
-    "2026-05-01",
-    "2026-05-08"
-  );
-
-  assert.match(output, /Why it looks good: Album release show with a stronger one-night-only signal at Conor Byrne\./);
-  assert.match(output, /Why it looks good: Tribute show with a clear hook for Big Thief fans at Conor Byrne\./);
-});
-
-test("why-lines vary repeated same-venue stems inside one section", () => {
-  const first = makeRankedEvent({
-    id: "sea-one",
-    title: "SeaMonster One",
-    artist: "SeaMonster One",
-    sourceName: "SeaMonster Lounge",
-    venue: "SeaMonster Lounge",
-    date: "2026-05-01",
-    time: "7:30 PM",
-    url: "https://www.seamonsterlounge.com/event-info/one",
-    score: 30
-  });
-  const second = makeRankedEvent({
-    id: "sea-two",
-    title: "SeaMonster Two",
-    artist: "SeaMonster Two",
-    sourceName: "SeaMonster Lounge",
-    venue: "SeaMonster Lounge",
-    date: "2026-05-01",
-    time: "8:30 PM",
-    url: "https://www.seamonsterlounge.com/event-info/two",
-    score: 29
-  });
-
-  const output = generateEmailPreview(new Date("2026-05-01T12:00:00-07:00"), [first, second]);
-  const whyLines = Array.from(output.matchAll(/Why it looks good: (.*)/g), (match) => match[1]);
-
-  assert.equal(whyLines.length, 2);
-  assert.notEqual(whyLines[0], whyLines[1]);
-  assert.match(whyLines[0], /Credible local club show at SeaMonster/);
-  assert.match(whyLines[1], /Worth a look if you want a smaller local show/);
-});
-
-test("why-lines avoid banned editorial phrases", () => {
-  const events = [
-    makeRankedEvent({
-      id: "album-release-copy",
-      title: "Guest Directors (Album Release) with Model Shop",
-      artist: "Guest Directors (Album Release) with Model Shop",
-      sourceName: "Conor Byrne Pub",
-      venue: "Conor Byrne Pub",
-      date: "2026-05-02",
-      time: "9:00 PM",
-      url: "https://www.conorbyrnepub.com/#/events/album",
-      score: 25
-    }),
-    makeRankedEvent({
-      id: "tribute-copy",
-      title: "Fire to Wolves, Harsh Reality (A tribute to WEEN)",
-      artist: "Fire to Wolves, Harsh Reality (A tribute to WEEN)",
-      sourceName: "Skylark Cafe",
-      venue: "Skylark Cafe",
-      date: "2026-05-03",
-      time: "7:00 PM",
-      url: "https://www.skylarkcafe.com/global-events/fire-to-wolves",
-      score: 24
-    }),
-    makeRankedEvent({
-      id: "late-copy",
-      title: "Funky 2 Death",
-      artist: "Funky 2 Death",
-      sourceName: "SeaMonster Lounge",
-      venue: "SeaMonster Lounge",
-      date: "2026-05-04",
-      time: "10:00 PM",
-      url: "https://www.seamonsterlounge.com/event-info/funky",
-      score: 23
-    })
-  ];
-
-  const output = generateWeeklyEmailPreview(
-    new Date("2026-05-01T12:00:00-07:00"),
-    events,
-    "2026-05-01",
-    "2026-05-08"
-  );
-  const whyText = Array.from(output.matchAll(/Why it looks good: (.*)/g), (match) => match[1].toLowerCase()).join("\n");
-
-  assert.match(output, /Why it looks good: Tribute show with a clear hook for WEEN fans at Skylark\./);
-  assert.doesNotMatch(whyText, /supported by|lane|occasion energy|nightlife-shaped|discovery upside|compelling|elevated|robust|standout|worth a look|strong option|musicianship-first|crowd energy|vibe|local-scene feel|source material|single release show/);
-});
-
-test("daily and weekly email recommendations omit My take and keep the reason and availability", () => {
-  const now = new Date("2026-05-01T12:00:00-07:00");
-  const events = [makeRankedEvent({ title: "Example Concert (Sold out)", artist: "Example Concert (Sold out)", date: "2026-05-01" })];
-  const formats = [
-    generateEmailPreview(now, events),
-    generateEmailHtml(now, events),
-    generateWeeklyEmailPreview(now, events, "2026-05-01", "2026-05-08"),
-    generateWeeklyEmailHtml(now, events, "2026-05-01", "2026-05-08")
-  ];
-
-  for (const output of formats) {
-    assert.doesNotMatch(output, /My take:/);
-    assert.match(output, /Why it looks good:/);
-    assert.match(output, /Availability:(?:<\/strong>)? Sold out/);
+test("recommendation reasons omit venue boilerplate and inferred genre hints in every email format", () => {
+  const event = makeRankedEvent({ venue: "SeaMonster Lounge", genreHints: ["funk", "soul", "jazz"], matchReasons: ["known act signal", "seated-quality"], time: "7:30 PM" });
+  for (const output of recommendationFormats(event)) {
+    assert.doesNotMatch(output, /About the show:|Credible local|Check a clip first|polished music/);
+    assert.match(output, /Source:/);
   }
 });
 
-test("generic weekly why-line uses this-week wording", () => {
-  const event = makeRankedEvent({
-    sourceName: "Sunset Tavern",
-    venue: "Sunset Tavern",
-    url: "https://link.dice.fm/example"
-  });
+test("recommendation reasons use the listing's acoustic set and musicians rather than a multi-band label", () => {
+  const event = makeRankedEvent({ title: "Black Dogs Holiday Special with Bandalf", artist: "Black Dogs Holiday Special with Bandalf", description: "Keep the festive spirit rolling featuring a special Led Zeppelin acoustic set from Bandalf with Igor Abovladze on mandolin alongside Darren Loucas. A full night of Led Zeppelin." });
+  for (const output of recommendationFormats(event)) {
+    assert.match(output, /Featuring a Led Zeppelin acoustic set from Bandalf with Igor Abovladze on mandolin alongside Darren Loucas\./);
+    assert.doesNotMatch(output, /Multi-band bill/);
+  }
+});
 
-  const output = generateWeeklyEmailPreview(
-    new Date("2026-04-25T19:00:00-07:00"),
-    [event],
-    "2026-04-25",
-    "2026-05-02"
-  );
+test("salsa and saxophone copy use explicit listing details", () => {
+  const cases = [
+    ["Sea Monster Salsa Saturday! Come dance with us!", "Salsa with dancing."],
+    ["Seattle's own GRAMMY Award-winning saxman brings festive spirit and contemporary classics", "Saxophone-led contemporary classics."]
+  ];
+  for (const [description, expected] of cases) {
+    assert.ok(generateEmailPreview(new Date("2026-04-25T12:00:00-07:00"), [makeRankedEvent({ description })]).includes(expected));
+  }
+});
 
-  assert.match(output, /Why it looks good: Looks like a decent live-music option for this week/);
-  assert.doesNotMatch(output, /Why it looks good: Looks like a decent live-music option for tonight/);
+test("sparse and promotional listings do not produce invented act descriptions", () => {
+  for (const overrides of [
+    { title: "SOUL FOOD", artist: "SOUL FOOD" },
+    { title: "TRUE LOVES with guests mega cat", description: "Nectar & The PBJ Present:" },
+    { description: "This is not a jazz show." },
+    { description: "Tickets on sale now. Don't miss out!" }
+  ]) {
+    assert.doesNotMatch(generateEmailPreview(new Date("2026-04-25T12:00:00-07:00"), [makeRankedEvent(overrides)]), /About the show:/);
+  }
+});
+
+test("original-song description retains the reservation requirement for a no-cover show", () => {
+  const event = makeRankedEvent({ description: "Tomo Nakayama and Debbie Miller will perform some of their original songs and you should be in the room! No cover - 21+ Must have ticket for entry." });
+  const output = generateEmailPreview(new Date("2026-04-25T12:00:00-07:00"), [event]);
+  assert.match(output, /Tomo Nakayama and Debbie Miller will perform some of their original songs\. No cover; ticket required\./);
+});
+
+test("release and tribute reasons state listing facts without invented exclusivity or genre", () => {
+  for (const [title, expected] of [["Guest Directors (Album Release) with Model Shop", "Album release show."], ["Big Thief Tribute Night", "Music of Big Thief."], ["Fire to Wolves (A tribute to WEEN)", "Music of WEEN."]]) {
+    const output = generateEmailPreview(new Date("2026-04-25T12:00:00-07:00"), [makeRankedEvent({title, artist:title})]);
+    assert.ok(output.includes(expected));
+    assert.doesNotMatch(output, /one-night-only|clear hook|trusted venue/);
+  }
+});
+
+test("daily and weekly recommendations preserve availability when the reason is omitted", () => {
+  const event = makeRankedEvent({ title: "Example Concert (Sold out)", artist: "Example Concert (Sold out)", ticketPriceText: "$15" });
+  for (const output of recommendationFormats(event)) {
+    assert.doesNotMatch(output, /My take:|About the show:/);
+    assert.match(output, /Availability:(?:<\/strong>)? Sold out/);
+    assert.match(output, /Tickets:(?:<\/strong>)? \$15/);
+  }
+});
+
+test("source descriptions are escaped in HTML recommendations", () => {
+  const event = makeRankedEvent({ description: "Acoustic guitar & mandolin with local players." });
+  const output = generateEmailHtml(new Date("2026-04-25T12:00:00-07:00"), [event]);
+  assert.match(output, /Acoustic guitar &amp; mandolin/);
 });
 
 test("weekly Slack report is paste-friendly and keeps styled titles clean", () => {
