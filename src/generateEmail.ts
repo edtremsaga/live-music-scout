@@ -1,6 +1,7 @@
 import { cleanDisplayText, formatDateKeyShort, formatDateKeyWeekday, formatDateRangeLong, formatTonightLong, getTimeOfDayNote } from "./dateUtils.js";
 import { getPublicShowFormat } from "./eventFormat.js";
 import { getEventStatusIssueReason, hasEventStatusIssue } from "./eventStatus.js";
+import { coverageLines, type ReportCoverage } from "./reportCoverage.js";
 import type { RankedEvent } from "./types.js";
 
 export type WeeklyHighlightGroup = {
@@ -9,9 +10,18 @@ export type WeeklyHighlightGroup = {
   events: RankedEvent[];
 };
 
-type WeeklyEmailOptions = {
-  includeEvaluatedShows?: boolean;
-};
+type EmailOptions = { coverage?: ReportCoverage };
+type WeeklyEmailOptions = EmailOptions & { includeEvaluatedShows?: boolean };
+
+function coverageText(options: EmailOptions, period: string): string {
+  return options.coverage ? ["## Calendar coverage", ...coverageLines(options.coverage, period)].join("\n\n") : "";
+}
+
+function coverageHtml(options: EmailOptions, period: string): string {
+  return options.coverage
+    ? `<section style="font-size:12px; color:#555; margin-top:24px;"><h2>Calendar coverage</h2>${coverageLines(options.coverage, period).map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</section>`
+    : "";
+}
 
 const MAX_WEEKLY_HIGHLIGHTS = 6;
 const MAX_WEEKLY_ALSO_WORTH = 6;
@@ -1530,12 +1540,13 @@ export function generateWeeklySlackReport(
   }
 
   sections.push("");
+  if (options.coverage) sections.push(coverageText(options, "in this date range"), "");
   sections.push("Evaluated from configured venue sources; not a complete citywide calendar.");
 
   return sections.join("\n");
 }
 
-export function generateEmailPreview(now: Date, rankedEvents: RankedEvent[]): string {
+export function generateEmailPreview(now: Date, rankedEvents: RankedEvent[], options: EmailOptions = {}): string {
   const { highlights, alsoWorthChecking, remaining } = selectEmailSections(rankedEvents);
   const highlightsWhyContext = createWhyLineContext();
   const alsoWorthWhyContext = createWhyLineContext();
@@ -1563,12 +1574,13 @@ export function generateEmailPreview(now: Date, rankedEvents: RankedEvent[]): st
       : "No other evaluated shows tonight."
   );
   sections.push("");
+  if (options.coverage) sections.push(coverageText(options, "tonight"), "");
   sections.push("Evaluated from the configured venue sources; not a complete citywide calendar.");
 
   return sections.join("\n");
 }
 
-export function generateEmailHtml(now: Date, rankedEvents: RankedEvent[]): string {
+export function generateEmailHtml(now: Date, rankedEvents: RankedEvent[], options: EmailOptions = {}): string {
   const { highlights, alsoWorthChecking, remaining } = selectEmailSections(rankedEvents);
   const highlightsWhyContext = createWhyLineContext();
   const alsoWorthWhyContext = createWhyLineContext();
@@ -1587,6 +1599,7 @@ export function generateEmailHtml(now: Date, rankedEvents: RankedEvent[]): strin
     remaining.length > 0
       ? `<ul>${remaining.map(renderEvaluatedItemHtml).join("")}</ul>`
       : "<p>No other evaluated shows tonight.</p>",
+    coverageHtml(options, "tonight"),
     "<p><em>Evaluated from the configured venue sources; not a complete citywide calendar.</em></p>",
     "</body></html>"
   ].join("");
@@ -1623,6 +1636,7 @@ export function generateWeeklyEmailPreview(
   }
 
   sections.push("");
+  if (options.coverage) sections.push(coverageText(options, "in this date range"), "");
   sections.push("Evaluated from the configured venue sources; not a complete citywide calendar.");
 
   return sections.join("\n");
@@ -1651,6 +1665,7 @@ export function generateWeeklyEmailHtml(
       ? `<h2>Also Worth a Look</h2>${alsoWorthALook.map((group) => renderWeeklyHighlightHtml(group, alsoWorthWhyContext, true)).join("")}`
       : "",
     includeEvaluatedShows ? renderWeeklyEvaluatedSectionsHtml(evaluatedByDay) : "",
+    coverageHtml(options, "in this date range"),
     "<p><em>Evaluated from the configured venue sources; not a complete citywide calendar.</em></p>",
     "</body></html>"
   ].join("");

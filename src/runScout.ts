@@ -116,14 +116,15 @@ export async function runScout(options: RunScoutOptions = {}): Promise<ScoutRunR
   const seenEventIds = new Set(seenStore.seenEventIds);
   const classifiedTonightEvents = classifyEvents(allTonightEvents);
   const rankedEvents = rankEvents(classifiedTonightEvents, preferences, seenEventIds);
+  const emailOptions = { includeEvaluatedShows, coverage: { sources, statuses } };
   const preview =
     reportKind === "week"
-      ? generateWeeklyEmailPreview(now, rankedEvents, startKey, endKey, { includeEvaluatedShows })
-      : generateEmailPreview(now, rankedEvents);
+      ? generateWeeklyEmailPreview(now, rankedEvents, startKey, endKey, emailOptions)
+      : generateEmailPreview(now, rankedEvents, emailOptions);
   const html =
     reportKind === "week"
-      ? generateWeeklyEmailHtml(now, rankedEvents, startKey, endKey, { includeEvaluatedShows })
-      : generateEmailHtml(now, rankedEvents);
+      ? generateWeeklyEmailHtml(now, rankedEvents, startKey, endKey, emailOptions)
+      : generateEmailHtml(now, rankedEvents, emailOptions);
   const finalEmailItemCount = rankedEvents.length;
 
   if (updateSeen) {

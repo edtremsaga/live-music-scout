@@ -217,7 +217,12 @@ export const parseCentralSaloon = calendarParser((html, context) => {
     const anchor = row.match(/class="mec-event-title"[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     const month = attr(row, /class="[^"]*\bmec-toggle-(\d{6})-/i);
     const day = field(row, /class="mec-start-date-label"[^>]*>([^<]*)/i);
-    const calendarDate = localDate(day.replace(/^(\d{1,2})\s+([A-Za-z]+)$/, "$2 $1"), context);
+    // A calendar range is one event starting on its first published day, not
+    // evidence of a separate performance on every day it spans.
+    const rangeStart = day.match(/^(\d{1,2})\s*[-–—]\s*\d{1,2}\s+([A-Za-z]+)$/)
+      ?? day.match(/^(\d{1,2})\s+([A-Za-z]+)(?:\s*[-–—].*)?$/);
+    const dateText = rangeStart ? `${rangeStart[2]} ${rangeStart[1]}${month ? ` ${month.slice(0, 4)}` : ""}` : day;
+    const calendarDate = localDate(dateText, context);
     const date = month && calendarDate ? `${month.slice(0, 4)}${calendarDate.slice(4)}` : calendarDate;
     const url = links(cleanDisplayText(anchor?.[1]), context.source.url);
     return {
